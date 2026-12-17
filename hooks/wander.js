@@ -1,5 +1,6 @@
-// How each zombie shambles: a slow, irregular back-and-forth with stops,
-// lurches and twitches. Pure and seeded, so tests can pin it down.
+// How each zombie shambles: a few slow steps one way, a pause, then back
+// the other way; now and then a long trudge in one direction. Seeded, so
+// tests can pin it down.
 
 // A number in 0..1 from a seed and a key (a small integer hash).
 export function random(seed, key) {
@@ -9,43 +10,78 @@ export function random(seed, key) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296
 }
 
-const k = (index, slot) => index * 64 + slot
+// mulberry32: a small sequential generator, its whole state is one integer.
+function next(state) {
+  state.rng = (state.rng + 0x6d2b79f5) | 0
+  let t = state.rng
+  t = Math.imul(t ^ (t >>> 15), t | 1)
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
 
-// Where zombie `index` stands at `frame`, in a strip `width` wide, for a
-// sprite `size` wide.
-export function zombieX({ seed, index, frame, width, size }) {
-  const r = (slot) => random(seed, k(index, slot))
+const legLength = (s) => (next(s) < 0.18 ? 8 + Math.floor(next(s) * 9) : 3 + Math.floor(next(s) * 2))
+
+function start({ seed, index, width, size }) {
   const room = Math.max(0, width - size)
-  // Spread the crowd out (golden-ratio spacing, a little jitter) so a
-  // newcomer usually finds a patch of its own to shamble in.
-  const center = (((index * 0.618034 + r(0) * 0.25) % 1) + 1) % 1 * room
-  const amp = 2 + r(1) * Math.max(2, room * 0.12)
-  const f1 = 0.03 + r(2) * 0.06
-  const f2 = 0.11 + r(3) * 0.17
-  const p1 = r(4) * Math.PI * 2
-  const p2 = r(5) * Math.PI * 2
-
-  // Stop for a few frames, then lurch to catch up.
-  const block = Math.floor(frame / 4)
-  const hold = 1 + Math.floor(random(seed, k(index, 8) + block * 4096) * 4)
-  const t = frame - (frame % hold)
-
-  let x = center + amp * (0.65 * Math.sin(f1 * t + p1) + 0.35 * Math.sin(f2 * t + p2))
-  // An occasional twitch.
-  const twitch = random(seed, k(index, 9) + frame * 4096)
-  if (twitch < 0.06) x -= 1
-  else if (twitch > 0.94) x += 1
-  return Math.min(room, Math.max(0, Math.round(x)))
+  const s = { room, frame: 0, rng: Math.floor(random(seed, index * 64 + 63) * 4294967296) | 0 }
+  // Spread the crowd out (golden-ratio spacing, a little jitter).
+  s.x = Math.round(((((index * 0.618034 + next(s) * 0.25) % 1) + 1) % 1) * room)
+  s.dir = next(s) < 0.5 ? -1 : 1
+  s.left = legLength(s)
+  s.pause = 0
+  s.phase = next(s) < 0.5 ? 0 : 1
+  s.moved = false
+  return s
 }
 
-// 1 = facing right, -1 = facing left: the way it last moved.
-export function facing({ seed, index, frame, width, size }) {
-  const at = (f) => zombieX({ seed, index, frame: f, width, size })
-  let now = at(frame)
-  for (let f = frame - 1; f >= Math.max(0, frame - 60); f--) {
-    const before = at(f)
-    if (before !== now) return now > before ? 1 : -1
-    now = before
+function advance(s) {
+  s.frame += 1
+  s.moved = false
+  if (s.pause > 0) {
+    s.pause -= 1
+    if (s.pause === 0) {
+      if (next(s) < 0.85) s.dir = -s.dir
+      s.left = legLength(s)
+    }
+    return
   }
-  return 1
+  // A step every other frame: zombies are slow.
+  s.phase ^= 1
+  if (s.phase === 0) return
+  if (next(s) < 0.1) return // stumbles, no progress
+  const x = s.x + s.dir
+  if (x < 0 || x > s.room) {
+    s.dir = -s.dir
+    s.left = legLength(s)
+    return
+  }
+  s.x = x
+  s.moved = true
+  s.left -= 1
+  if (s.left === 0) {
+    // Turn around after a short or a longer pause (it keeps facing the
+    // way it walked until it turns).
+    s.pause = next(s) < 0.3 ? 1 : 2 + Math.floor(next(s) * 5)
+  }
 }
+
+// The animation only moves forward, so keep each zombie's latest state and
+// walk on from there. Asking for an earlier frame starts again from 0.
+const walkers = new Map()
+
+export function zombieAt({ seed, index, frame, width, size }) {
+  const key = `${seed}:${index}:${width}:${size}`
+  let s = walkers.get(key)
+  if (s === undefined || s.frame > frame) {
+    if (walkers.size > 512) walkers.clear()
+    s = start({ seed, index, width, size })
+    walkers.set(key, s)
+  }
+  while (s.frame < frame) advance(s)
+  return { x: s.x, dir: s.dir, moved: s.moved }
+}
+
+export const zombieX = (where) => zombieAt(where).x
+
+// 1 = facing right, -1 = facing left.
+export const facing = (where) => zombieAt(where).dir

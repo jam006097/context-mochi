@@ -1,5 +1,5 @@
 // Pixel-art horde for the terminal's Raster element. Pure functions only.
-import { zombieX, facing } from './wander.js'
+import { zombieAt } from './wander.js'
 
 // The value that means "use the terminal's default color".
 export const DEFAULT_COLOR = 0x01000000
@@ -49,11 +49,10 @@ function stamp(grid, sprite, x) {
 export function scene({ count, frame, seed, columns }) {
   const grid = Array.from({ length: HEIGHT }, () => Array(columns).fill(null))
   for (let index = count - 1; index >= 0; index--) {
-    const where = { seed, index, width: columns, size: SIZE }
-    const x = zombieX({ ...where, frame })
-    const moving = frame > 0 && x !== zombieX({ ...where, frame: frame - 1 })
-    const pose = SPRITES.zombie[moving ? 1 + ((frame + index) % 2) : 0]
-    stamp(grid, facing({ ...where, frame }) < 0 ? mirror(pose) : pose, x)
+    const { x, dir, moved } = zombieAt({ seed, index, frame, width: columns, size: SIZE })
+    // Mid-step on the frame it moves, feet alternating with each column.
+    const pose = SPRITES.zombie[moved ? 1 + (x % 2) : 0]
+    stamp(grid, dir < 0 ? mirror(pose) : pose, x)
   }
   return grid
 }
