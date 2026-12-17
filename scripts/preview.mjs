@@ -2,7 +2,7 @@
 //   node scripts/preview.mjs            (fills up from 0% to 100%)
 //   node scripts/preview.mjs 0.6        (stays at 60%)
 import { scene, toCells, DEFAULT_COLOR } from '../hooks/pixelart.js'
-import { zombieCount } from '../hooks/zombies.js'
+import { zombieCount } from '../hooks/context.js'
 
 const fixed = process.argv[2] === undefined ? null : Number(process.argv[2])
 const fg = (c) => (c === DEFAULT_COLOR ? '\x1b[39m' : `\x1b[38;2;${c >> 16};${(c >> 8) & 255};${c & 255}m`)

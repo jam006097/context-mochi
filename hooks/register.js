@@ -1,11 +1,10 @@
 // context-zombies: the fuller the context, the more zombies shamble about
 // above the prompt.
-import { contextTokens, usageRatio, zombieCount, mood, emojiLine, formatTokens, columns } from './zombies.js'
+import { contextTokens, band } from './context.js'
+import { emojiLine, lineWidth, columns } from './emoji.js'
 import { scene, sceneColumns, toCells, packCells } from './pixelart.js'
 
-const COLORS = { calm: 'green', crowded: 'yellow', danger: 'red' }
 const FRAME_MS = 200
-const MAX_LINE = 60
 
 let tokens = 0
 let frame = 0
@@ -50,29 +49,21 @@ export function register(on, options = {}) {
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
-    if (tokens === 0) return next(e)
+    const shown = band({ tokens, fullAt, maxZombies })
+    if (shown === null) return next(e)
     const { Box, Text, Raster } = $.ui.resolve(e)
-    const ratio = usageRatio(tokens, fullAt)
-    const count = zombieCount(ratio, maxZombies)
-    const color = COLORS[mood(ratio)]
-    const label = `${Math.round(ratio * 100)}% ${formatTokens(tokens)}/${formatTokens(fullAt)}`
-    const available = (e.viewport?.columns ?? 80) - columns(label) - 4
-    const info = Text({ color, bold: ratio >= 0.8, children: [label] })
+    const { count, color, bold, label } = shown
+    const space = (e.viewport?.columns ?? 80) - columns(label) - 4
 
     // The terminal gets pixel art; other apps have no Raster, so emoji.
+    let horde
     if (e.surface === 'terminal') {
-      const cells = toCells(scene({ count, frame, seed, columns: sceneColumns(available) }))
-      return Box({
-        flexDirection: 'row',
-        columnGap: 1,
-        children: [Raster({ key: 'horde', columns: cells[0].length, rows: cells.length, cells: packCells(cells) }), info],
-      })
+      const cells = toCells(scene({ count, frame, seed, columns: sceneColumns(space) }))
+      horde = Raster({ key: 'horde', columns: cells[0].length, rows: cells.length, cells: packCells(cells) })
+    } else {
+      const line = emojiLine({ count, frame, seed, width: lineWidth(space) })
+      horde = Text({ color, wrap: 'truncate', children: [line] })
     }
-    const line = emojiLine({ count, frame, seed, width: Math.max(8, Math.min(MAX_LINE, available)) })
-    return Box({
-      flexDirection: 'row',
-      columnGap: 1,
-      children: [Text({ color, wrap: 'truncate', children: [line] }), info],
-    })
+    return Box({ flexDirection: 'row', columnGap: 1, children: [horde, Text({ color, bold, children: [label] })] })
   })
 }

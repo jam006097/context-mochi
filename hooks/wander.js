@@ -11,7 +11,7 @@ export function random(seed, key) {
 }
 
 // mulberry32: a small sequential generator, its whole state is one integer.
-function next(state) {
+function nextRandom(state) {
   state.rng = (state.rng + 0x6d2b79f5) | 0
   let t = state.rng
   t = Math.imul(t ^ (t >>> 15), t | 1)
@@ -19,17 +19,17 @@ function next(state) {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296
 }
 
-const legLength = (s) => (next(s) < 0.18 ? 8 + Math.floor(next(s) * 9) : 3 + Math.floor(next(s) * 2))
+const legLength = (s) => (nextRandom(s) < 0.18 ? 8 + Math.floor(nextRandom(s) * 9) : 3 + Math.floor(nextRandom(s) * 2))
 
 function start({ seed, index, width, size }) {
   const room = Math.max(0, width - size)
   const s = { room, frame: 0, rng: Math.floor(random(seed, index * 64 + 63) * 4294967296) | 0 }
   // Spread the crowd out (golden-ratio spacing, a little jitter).
-  s.x = Math.round(((((index * 0.618034 + next(s) * 0.25) % 1) + 1) % 1) * room)
-  s.dir = next(s) < 0.5 ? -1 : 1
+  s.x = Math.round(((((index * 0.618034 + nextRandom(s) * 0.25) % 1) + 1) % 1) * room)
+  s.dir = nextRandom(s) < 0.5 ? -1 : 1
   s.left = legLength(s)
   s.pause = 0
-  s.phase = next(s) < 0.5 ? 0 : 1
+  s.phase = nextRandom(s) < 0.5 ? 0 : 1
   s.moved = false
   return s
 }
@@ -40,7 +40,7 @@ function advance(s) {
   if (s.pause > 0) {
     s.pause -= 1
     if (s.pause === 0) {
-      if (next(s) < 0.85) s.dir = -s.dir
+      if (nextRandom(s) < 0.85) s.dir = -s.dir
       s.left = legLength(s)
     }
     return
@@ -48,7 +48,7 @@ function advance(s) {
   // A step every other frame: zombies are slow.
   s.phase ^= 1
   if (s.phase === 0) return
-  if (next(s) < 0.1) return // stumbles, no progress
+  if (nextRandom(s) < 0.1) return // stumbles, no progress
   const x = s.x + s.dir
   if (x < 0 || x > s.room) {
     s.dir = -s.dir
@@ -61,7 +61,7 @@ function advance(s) {
   if (s.left === 0) {
     // Turn around after a short or a longer pause (it keeps facing the
     // way it walked until it turns).
-    s.pause = next(s) < 0.3 ? 1 : 2 + Math.floor(next(s) * 5)
+    s.pause = nextRandom(s) < 0.3 ? 1 : 2 + Math.floor(nextRandom(s) * 5)
   }
 }
 

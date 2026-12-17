@@ -132,5 +132,6 @@ test('at the configured limit the label turns red', { options: { full_at_tokens:
   await step($)
   const ui = await $.ui.mount(BAND)
   expect(zombiesIn(await hordeText(ui))).toBe(12)
-  expect(await ui.find({ type: 'Text', text: /100%/, color: 'red' })).toBeDefined()
+  const label = await ui.find({ type: 'Text', text: /100%/ })
+  expect(label.props.color).toBe('red')
 })

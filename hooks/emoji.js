@@ -1,34 +1,10 @@
+// Text fallback for apps without pixel art: zombies wandering a line of
+// emoji. Pure functions only.
 import { zombieX } from './wander.js'
 
-// Pure logic for context-zombies. No Claude Code APIs here, so it can be
-// unit-tested with plain `node --test`.
-
 const ZOMBIE = '🧟'
-
-// Tokens the model had to read this step = the current context size.
-export function contextTokens(usage) {
-  if (!usage) return null
-  return (
-    (usage.input_tokens ?? 0) +
-    (usage.cache_read_input_tokens ?? 0) +
-    (usage.cache_creation_input_tokens ?? 0)
-  )
-}
-
-export function usageRatio(tokens, fullAt) {
-  return Math.min(1, Math.max(0, tokens / fullAt))
-}
-
-export function zombieCount(ratio, max) {
-  if (ratio <= 0) return 0
-  return Math.min(max, Math.ceil(ratio * max))
-}
-
-export function mood(ratio) {
-  if (ratio >= 0.8) return 'danger'
-  if (ratio >= 0.5) return 'crowded'
-  return 'calm'
-}
+const MIN_WIDTH = 8
+const MAX_WIDTH = 60
 
 // Terminal columns: emoji outside the BMP take 2 cells.
 export function columns(text) {
@@ -37,6 +13,11 @@ export function columns(text) {
   return n
 }
 
+export function lineWidth(available) {
+  return Math.max(MIN_WIDTH, Math.min(MAX_WIDTH, available))
+}
+
+// Leftmost start of two free cells, searching outward from `want`.
 function nearestFree(taken, want) {
   for (let d = 0; d < taken.length; d++) {
     for (const x of [want + d, want - d]) {
@@ -46,7 +27,6 @@ function nearestFree(taken, want) {
   return -1
 }
 
-// Text fallback for apps without pixel art: zombies wandering a line.
 export function emojiLine({ count, frame, seed, width }) {
   const taken = Array(width).fill(false)
   const starts = new Set()
@@ -66,10 +46,4 @@ export function emojiLine({ count, frame, seed, width }) {
     } else out += ' '
   }
   return out.trimEnd()
-}
-
-export function formatTokens(n) {
-  if (n < 1000) return String(n)
-  if (n < 1_000_000) return `${Math.round(n / 1000)}k`
-  return `${Number((n / 1_000_000).toFixed(1))}M`
 }
