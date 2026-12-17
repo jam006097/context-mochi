@@ -1,0 +1,23 @@
+{
+  "name": "context-zombies",
+  "version": "0.1.0",
+  "description": "Shows how full your context is as a zombie horde above the prompt. The fuller it gets, the more zombies chase the survivor.",
+  "author": { "name": "jam006097" },
+  "userConfig": {
+    "full_at_tokens": {
+      "type": "number",
+      "title": "Full at (tokens)",
+      "description": "Context size that counts as 100%. Set it near your auto-compact point.",
+      "default": 400000,
+      "min": 10000
+    },
+    "max_zombies": {
+      "type": "number",
+      "title": "Max zombies",
+      "description": "How many zombies the horde has at 100%.",
+      "default": 12,
+      "min": 1,
+      "max": 40
+    }
+  }
+}

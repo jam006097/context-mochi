@@ -1,0 +1,45 @@
+# context-zombies 🧟
+
+Claude Code のコンテキスト量を、プロンプトの上を歩くゾンビの群れで見せる mod です。
+会話が長くなってコンテキストが埋まるほどゾンビが増え、逃げる人 🏃 との距離が縮まります。
+上限に届くと 💀。`/clear` や自動圧縮でゾンビは全滅します。
+
+```
+🧟🧟🧟 🧟🧟🧟                         🏃  46% 182k/400k
+```
+
+色は 50% 未満が緑、80% 未満が黄、それ以上が赤です。サブエージェントの分は数えません。
+
+## 動く場所
+
+Claude Code のターミナル版、Desktop アプリの Code タブ、VS Code 拡張（2.1.299 以降）。
+Claude Code v2.1.287 以降が必要です。claude.ai のチャットやスマホの画面には出ません
+（スマホから Remote Control で操作した場合は、Mac 側のターミナルに出ます）。
+
+## 試す
+
+```bash
+git clone https://github.com/jam006097/context-zombies.git
+claude --plugin-dir ./context-zombies
+```
+
+何か話しかけると、最初の返事のあとからゾンビが出ます。
+
+## 設定
+
+| 項目 | 既定値 | 意味 |
+| :- | :- | :- |
+| `full_at_tokens` | 400000 | 100% とみなすトークン数。自動圧縮が起きるあたりに合わせます |
+| `max_zombies` | 12 | 100% のときのゾンビの数 |
+
+## テスト
+
+```bash
+node --test tests/unit/*.spec.mjs   # 数やアニメの計算（どこでも動く）
+claude plugin test                  # mod としての動き（mod が動く環境で）
+claude plugin validate .
+```
+
+## ライセンス
+
+MIT
