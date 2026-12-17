@@ -7,8 +7,10 @@ const BAND = {
   requestId: 'above-prompt',
   viewport: { columns: 100, rows: 30 },
   props: {},
-  surface: 'terminal',
+  surface: 'desktop',
 } as const
+
+const TERMINAL = { ...BAND, surface: 'terminal' } as const
 
 type Usage = {
   input_tokens: number
@@ -96,6 +98,31 @@ test('the horde shambles as time passes', async ($, on) => {
   const before = await hordeText(ui)
   await clock.advance(500)
   const after = await hordeText(ui)
+  expect(after).not.toBe(before)
+})
+
+test('the terminal draws the horde as pixel art', async ($, on) => {
+  const model = stubModel(on)
+  model.usage = usageOf(200_000)
+  await step($)
+  const ui = await $.ui.mount(TERMINAL)
+  const raster = await ui.find({ type: 'Raster' })
+  expect(raster).toBeDefined()
+  expect(raster.props.rows).toBe(4)
+  expect(await ui.find({ type: 'Text', text: /50% 200k\/400k/ })).toBeDefined()
+})
+
+test('the pixel zombies walk as time passes', async ($, on) => {
+  const model = stubModel(on)
+  const clock = mock.clock(on)
+  on('session.start', () => ({ cwd: '/work' }))
+  await $.session.start({ surface: 'terminal', isInteractive: true, cwd: '/work' })
+  model.usage = usageOf(160_000)
+  await step($)
+  const ui = await $.ui.mount(TERMINAL)
+  const before = (await ui.find({ type: 'Raster' })).props.cells
+  await clock.advance(500)
+  const after = (await ui.find({ type: 'Raster' })).props.cells
   expect(after).not.toBe(before)
 })
 
