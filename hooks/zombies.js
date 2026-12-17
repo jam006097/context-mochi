@@ -1,9 +1,9 @@
+import { zombieX } from './wander.js'
+
 // Pure logic for context-zombies. No Claude Code APIs here, so it can be
 // unit-tested with plain `node --test`.
 
 const ZOMBIE = '🧟'
-const RUNNER = '🏃'
-const SKULL = '💀'
 
 // Tokens the model had to read this step = the current context size.
 export function contextTokens(usage) {
@@ -37,27 +37,35 @@ export function columns(text) {
   return n
 }
 
-// The horde shambles: the spacing between zombies shifts every frame.
-function horde(count, frame) {
-  let out = frame % 2 ? ' ' : ''
-  for (let i = 0; i < count; i++) {
-    if (i > 0 && (i + frame) % 3 === 0) out += ' '
-    out += ZOMBIE
+function nearestFree(taken, want) {
+  for (let d = 0; d < taken.length; d++) {
+    for (const x of [want + d, want - d]) {
+      if (x >= 0 && x + 1 < taken.length && !taken[x] && !taken[x + 1]) return x
+    }
   }
-  return out
+  return -1
 }
 
-// One line: zombies on the left chasing a survivor whose lead shrinks as
-// the context fills. At 100% the survivor is caught.
-export function hordeLine({ count, frame, ratio, width }) {
-  const caught = ratio >= 1
-  const target = caught ? SKULL : RUNNER
-  let n = count
-  let pack = horde(n, frame)
-  while (n > 0 && columns(pack) + columns(target) > width) pack = horde(--n, frame)
-  const room = Math.max(0, width - columns(pack) - columns(target))
-  const gap = caught ? 0 : Math.round(room * (1 - ratio))
-  return pack + ' '.repeat(gap) + target
+// Text fallback for apps without pixel art: zombies wandering a line.
+export function emojiLine({ count, frame, seed, width }) {
+  const taken = Array(width).fill(false)
+  const starts = new Set()
+  for (let index = 0; index < count; index++) {
+    const want = zombieX({ seed, index, frame, width, size: 2 })
+    // Bumped into another zombie: stand at the nearest free spot instead.
+    const x = nearestFree(taken, want)
+    if (x === -1) continue
+    taken[x] = taken[x + 1] = true
+    starts.add(x)
+  }
+  let out = ''
+  for (let x = 0; x < width; x++) {
+    if (starts.has(x)) {
+      out += ZOMBIE
+      x += 1
+    } else out += ' '
+  }
+  return out.trimEnd()
 }
 
 export function formatTokens(n) {

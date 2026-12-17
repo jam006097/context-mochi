@@ -44,7 +44,7 @@ async function step($: any, extra: Record<string, unknown> = {}) {
 }
 
 const zombiesIn = (text: string) => (text.match(/🧟/g) ?? []).length
-const hordeText = async (ui: any) => (await ui.find({ type: 'Text', text: /🏃|💀/ }))?.children?.join('') ?? ''
+const hordeText = async (ui: any) => (await ui.find({ type: 'Text', text: /🧟/ }))?.children?.join('') ?? ''
 
 test('no zombies before the first request', async ($, on) => {
   stubModel(on)
@@ -87,7 +87,7 @@ test('/clear wipes out the horde', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /🧟/ })).toBeUndefined()
 })
 
-test('the horde shambles as time passes', async ($, on) => {
+test('the crowd wanders about as time passes', async ($, on) => {
   const model = stubModel(on)
   const clock = mock.clock(on)
   on('session.start', () => ({ cwd: '/work' }))
@@ -96,7 +96,7 @@ test('the horde shambles as time passes', async ($, on) => {
   await step($)
   const ui = await $.ui.mount(BAND)
   const before = await hordeText(ui)
-  await clock.advance(500)
+  await clock.advance(2000)
   const after = await hordeText(ui)
   expect(after).not.toBe(before)
 })
@@ -112,7 +112,7 @@ test('the terminal draws the horde as pixel art', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /50% 200k\/400k/ })).toBeDefined()
 })
 
-test('the pixel zombies walk as time passes', async ($, on) => {
+test('the pixel zombies shamble as time passes', async ($, on) => {
   const model = stubModel(on)
   const clock = mock.clock(on)
   on('session.start', () => ({ cwd: '/work' }))
@@ -121,16 +121,16 @@ test('the pixel zombies walk as time passes', async ($, on) => {
   await step($)
   const ui = await $.ui.mount(TERMINAL)
   const before = (await ui.find({ type: 'Raster' })).props.cells
-  await clock.advance(500)
+  await clock.advance(2000)
   const after = (await ui.find({ type: 'Raster' })).props.cells
   expect(after).not.toBe(before)
 })
 
-test('the survivor is caught at the configured limit', { options: { full_at_tokens: 100_000 } }, async ($, on) => {
+test('at the configured limit the label turns red', { options: { full_at_tokens: 100_000 } }, async ($, on) => {
   const model = stubModel(on)
   model.usage = usageOf(100_000)
   await step($)
   const ui = await $.ui.mount(BAND)
-  expect(await hordeText(ui)).toMatch(/💀$/)
-  expect(await ui.find({ type: 'Text', color: 'red' })).toBeDefined()
+  expect(zombiesIn(await hordeText(ui))).toBe(12)
+  expect(await ui.find({ type: 'Text', text: /100%/, color: 'red' })).toBeDefined()
 })

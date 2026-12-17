@@ -6,7 +6,7 @@ import {
   usageRatio,
   zombieCount,
   mood,
-  hordeLine,
+  emojiLine,
   formatTokens,
 } from '../../hooks/zombies.js'
 
@@ -59,38 +59,30 @@ test('mood: calm below 50%, crowded below 80%, danger from 80%', () => {
   assert.equal(mood(0.8), 'danger')
 })
 
-test('hordeLine: zombies chase the survivor', () => {
-  const line = hordeLine({ count: 3, frame: 0, ratio: 0.25, width: 30 })
-  assert.equal((line.match(/🧟/g) ?? []).length, 3)
-  assert.ok(line.endsWith('🏃'))
+const cols = (line) => [...line].reduce((n, ch) => n + (ch.codePointAt(0) > 0xffff ? 2 : 1), 0)
+const zombies = (line) => (line.match(/🧟/g) ?? []).length
+
+test('emojiLine: zombies scattered across the line, nobody else', () => {
+  const line = emojiLine({ count: 4, frame: 0, seed: 1, width: 40 })
+  assert.equal(zombies(line), 4)
+  assert.equal(line.replace(/🧟/g, '').trim(), '')
 })
 
-test('hordeLine: the gap to the survivor shrinks as context fills', () => {
-  const far = hordeLine({ count: 2, frame: 0, ratio: 0.1, width: 40 })
-  const near = hordeLine({ count: 2, frame: 0, ratio: 0.7, width: 40 })
-  const gap = (s) => s.length - s.trimEnd().length + (s.split('🧟').pop().length)
-  assert.ok(gap(near) < gap(far))
+test('emojiLine: every zombie shows while there is room, even when two meet', () => {
+  for (let frame = 0; frame < 50; frame++) {
+    assert.equal(zombies(emojiLine({ count: 8, frame, seed: 3, width: 40 })), 8)
+  }
 })
 
-test('hordeLine: the horde shuffles between frames', () => {
-  const a = hordeLine({ count: 4, frame: 0, ratio: 0.3, width: 40 })
-  const b = hordeLine({ count: 4, frame: 1, ratio: 0.3, width: 40 })
+test('emojiLine: the zombies shuffle about over time', () => {
+  const a = emojiLine({ count: 4, frame: 0, seed: 1, width: 40 })
+  const b = emojiLine({ count: 4, frame: 6, seed: 1, width: 40 })
   assert.notEqual(a, b)
 })
 
-test('hordeLine: caught when full', () => {
-  const line = hordeLine({ count: 12, frame: 0, ratio: 1, width: 60 })
-  assert.ok(line.endsWith('💀'))
-  assert.ok(!line.includes('🏃'))
-})
-
-test('hordeLine: never wider than width (emoji count as 2 columns)', () => {
-  for (const ratio of [0.05, 0.5, 0.95, 1]) {
-    for (const frame of [0, 1]) {
-      const line = hordeLine({ count: 12, frame, ratio, width: 20 })
-      const cols = [...line].reduce((n, ch) => n + (ch.codePointAt(0) > 0xffff ? 2 : 1), 0)
-      assert.ok(cols <= 20, `ratio ${ratio} frame ${frame}: ${cols} cols`)
-    }
+test('emojiLine: never wider than width (emoji count as 2 columns)', () => {
+  for (let frame = 0; frame < 30; frame++) {
+    assert.ok(cols(emojiLine({ count: 12, frame, seed: 2, width: 20 })) <= 20)
   }
 })
 

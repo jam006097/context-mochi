@@ -1,6 +1,6 @@
-// context-zombies: the fuller the context, the bigger the zombie horde
-// shambling above the prompt.
-import { contextTokens, usageRatio, zombieCount, mood, hordeLine, formatTokens, columns } from './zombies.js'
+// context-zombies: the fuller the context, the more zombies shamble about
+// above the prompt.
+import { contextTokens, usageRatio, zombieCount, mood, emojiLine, formatTokens, columns } from './zombies.js'
 import { scene, sceneColumns, toCells, packCells } from './pixelart.js'
 
 const COLORS = { calm: 'green', crowded: 'yellow', danger: 'red' }
@@ -9,13 +9,16 @@ const MAX_LINE = 60
 
 let tokens = 0
 let frame = 0
+// Picks this session's dance. Fixed until session.start, so tests can pin it.
+let seed = 1
 
 export function register(on, options = {}) {
   const fullAt = Number(options.full_at_tokens) || 400_000
   const maxZombies = Number(options.max_zombies) || 12
 
-  // Animate: a walking step five times a second while there is a horde.
+  // Animate: a shambling step five times a second while there is a horde.
   on('session.start', async ($, e, next) => {
+    seed = ((await $.clock.now()) % 2147483647) | 0
     $.clock.every(FRAME_MS, () => {
       if (tokens === 0) return
       frame += 1
@@ -58,14 +61,14 @@ export function register(on, options = {}) {
 
     // The terminal gets pixel art; other apps have no Raster, so emoji.
     if (e.surface === 'terminal') {
-      const cells = toCells(scene({ count, frame, ratio, columns: sceneColumns(available) }))
+      const cells = toCells(scene({ count, frame, seed, columns: sceneColumns(available) }))
       return Box({
         flexDirection: 'row',
         columnGap: 1,
         children: [Raster({ key: 'horde', columns: cells[0].length, rows: cells.length, cells: packCells(cells) }), info],
       })
     }
-    const line = hordeLine({ count, frame, ratio, width: Math.max(8, Math.min(MAX_LINE, available)) })
+    const line = emojiLine({ count, frame, seed, width: Math.max(8, Math.min(MAX_LINE, available)) })
     return Box({
       flexDirection: 'row',
       columnGap: 1,
