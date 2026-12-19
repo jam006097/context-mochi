@@ -16,14 +16,36 @@ Claude Code のターミナル版、Desktop アプリの Code タブ、VS Code �
 Claude Code v2.1.287 以降が必要です。claude.ai のチャットやスマホの画面には出ません
 （スマホから Remote Control で操作した場合は、Mac 側のターミナルに出ます）。
 
-## 試す
+## インストール
+
+Claude Code の中でこれを打ちます。
+
+```
+/plugin install context-zombies --marketplace jam006097/context-zombies
+```
+
+古い Claude Code では2回に分けます。
+
+```
+/plugin marketplace add jam006097/context-zombies
+/plugin install context-zombies@context-zombies
+```
+
+入れたら `/reload-plugins` か、Claude Code を起動し直します。何か話しかけると、最初の返事のあとからゾンビが出ます。
+
+設定を変えるときは `/plugin configure context-zombies@context-zombies`、消すときはこれです。
+
+```
+/plugin uninstall context-zombies@context-zombies
+/plugin marketplace remove context-zombies
+```
+
+## 手元のコードで試す
 
 ```bash
 git clone https://github.com/jam006097/context-zombies.git
 claude --plugin-dir ./context-zombies
 ```
-
-何か話しかけると、最初の返事のあとからゾンビが出ます。
 
 Claude Code なしで動きだけ見たいときは、truecolor 対応のターミナルでこれを動かします。
 

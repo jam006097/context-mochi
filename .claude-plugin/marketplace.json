@@ -1,0 +1,14 @@
+{
+  "name": "context-zombies",
+  "description": "Zombies that multiply above your prompt as Claude Code's context fills up",
+  "owner": {
+    "name": "jam006097"
+  },
+  "plugins": [
+    {
+      "name": "context-zombies",
+      "source": "./",
+      "description": "Pixel-art zombies wander above the prompt and multiply as the context fills up"
+    }
+  ]
+}
