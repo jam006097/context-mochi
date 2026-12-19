@@ -2,7 +2,10 @@
   "name": "context-zombies",
   "version": "0.1.0",
   "description": "Shows how full your context is as a zombie horde above the prompt. The fuller it gets, the more zombies chase the survivor.",
-  "author": { "name": "jam006097" },
+  "author": {
+    "name": "jam006097"
+  },
+  "license": "MIT",
   "userConfig": {
     "full_at_tokens": {
       "type": "number",
