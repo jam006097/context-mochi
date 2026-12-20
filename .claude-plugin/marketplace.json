@@ -1,6 +1,6 @@
 {
   "name": "context-zombies",
-  "description": "Zombies that multiply above your prompt as Claude Code's context fills up",
+  "description": "Little mochi that multiply above your prompt as Claude Code's context fills up",
   "owner": {
     "name": "jam006097"
   },
@@ -8,7 +8,7 @@
     {
       "name": "context-zombies",
       "source": "./",
-      "description": "Tiny zombies wander above the prompt and multiply as the context fills up"
+      "description": "Tiny mochi hop above the prompt and multiply as the context fills up, with rare silver and gold ones"
     }
   ]
 }

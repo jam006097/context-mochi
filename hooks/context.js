@@ -15,7 +15,7 @@ export function usageRatio(tokens, fullAt) {
   return Math.min(1, Math.max(0, tokens / fullAt))
 }
 
-export function zombieCount(ratio, max) {
+export function creatureCount(ratio, max) {
   if (ratio <= 0) return 0
   return Math.min(max, Math.ceil(ratio * max))
 }
@@ -32,13 +32,13 @@ function colorFor(ratio) {
   return 'green'
 }
 
-// Everything the band shows except the zombies' drawing. null = no band.
+// Everything the band shows except the drawing. null = no band.
 export function band({ tokens, fullAt, maxZombies }) {
   if (tokens <= 0) return null
   const ratio = usageRatio(tokens, fullAt)
   return {
     ratio,
-    count: zombieCount(ratio, maxZombies),
+    count: creatureCount(ratio, maxZombies),
     color: colorFor(ratio),
     bold: ratio >= 0.8,
     // Rounded down, as Claude Code's status line shows it.

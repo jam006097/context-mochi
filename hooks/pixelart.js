@@ -1,25 +1,48 @@
-// Pixel-art horde for the terminal's Raster element. Pure functions only.
-import { zombieAt } from './wander.js'
+// Dot art for the terminal's Raster element. Pure functions only.
+import { creatureAt, random } from './wander.js'
 
 // The value that means "use the terminal's default color".
 export const DEFAULT_COLOR = 0x01000000
 
+// The eye. It is never drawn: braille gives one color per cell, so an
+// eye is a dent (an unlit dot) in the body.
 export const PALETTE = {
-  g: 0x7bc043, // zombie skin
-  r: 0xff3030, // zombie eye
-  b: 0x4a6fa5, // ragged clothes
+  e: 0x202020,
 }
 
-// 8 dots tall = 2 terminal rows with braille. Drawn facing right.
-// A braille cell has one color, so the top row is all skin (head and
-// reaching arms) and the bottom row all ragged clothes.
-// A standing slump with arms out, then two clumsy, dragging steps.
+// Mochi: soft, squishy rice-cake blobs. Most are pink; now and then a rare
+// silver or gold one turns up and glints.
+export const KINDS = {
+  plain: { body: 0xf2a0bf, shine: 0xf2a0bf, chance: 0 },
+  silver: { body: 0xb8c0c8, shine: 0xffffff, chance: 0.08 },
+  gold: { body: 0xe6b422, shine: 0xfff3b0, chance: 0.03 },
+}
+
+// 8 dots tall = 2 terminal rows with braille; k = body, e = eye. A flat,
+// round-cornered lump (no point on top), eyes toward where it is going.
+// Resting, then a hop (off the ground) and a squashed landing.
 export const SPRITES = {
-  zombie: [
-    ['..ggg.', '..ggr.', '..ggg.', '..gggg', '.bbbb.', '.bbb..', '.b.b..', '.b.b..'],
-    ['...ggg', '...ggr', '..ggg.', '..gggg', '.bbbb.', '.bbb..', 'bb..b.', 'b...b.'],
-    ['..ggg.', '..ggr.', '..ggg.', '..gggg', '.bbbb.', '..bbb.', '..bb..', '.bb...'],
+  mochi: [
+    ['......', '......', '.kkkk.', 'kkkkkk', 'kkekek', 'kkkkkk', 'kkkkkk', '.kkkk.'],
+    ['.kkkk.', 'kkkkkk', 'kkekek', 'kkkkkk', 'kkkkkk', '.kkkk.', '......', '......'],
+    ['......', '......', '......', '.kkkk.', 'kkekek', 'kkkkkk', 'kkkkkk', 'kkkkkk'],
   ],
+}
+
+// Which kind the index-th mochi is, fixed for the session. The first one
+// is always plain.
+export function kindOf({ seed, index }) {
+  if (index === 0) return 'plain'
+  const roll = random(seed, index * 64 + 7)
+  if (roll < KINDS.gold.chance) return 'gold'
+  if (roll < KINDS.gold.chance + KINDS.silver.chance) return 'silver'
+  return 'plain'
+}
+
+// Rare ones glint for 2 frames out of every 16, each on its own beat.
+export function bodyColor({ kind, frame, index }) {
+  const { body, shine } = KINDS[kind]
+  return (frame + index * 5) % 16 < 2 ? shine : body
 }
 
 // One terminal cell holds 2 dots across and 4 down (a braille character).
@@ -39,25 +62,26 @@ export function mirror(sprite) {
   return sprite.map((row) => [...row].reverse().join(''))
 }
 
-function stamp(grid, sprite, x) {
+function stamp(grid, sprite, x, colors) {
   sprite.forEach((row, y) => {
     ;[...row].forEach((ch, dx) => {
       const col = x + dx
-      if (ch !== '.' && col >= 0 && col < grid[y].length) grid[y][col] = PALETTE[ch]
+      if (ch !== '.' && col >= 0 && col < grid[y].length) grid[y][col] = colors[ch]
     })
   })
 }
 
-// A grid of pixel colors (null = empty) with `count` zombies shambling
-// about. Newer zombies are drawn behind older ones, so a newcomer never
-// changes how the others look.
+// A grid of pixel colors (null = empty) with `count` mochi hopping about.
+// Newer ones are drawn behind older ones, so a newcomer never changes how
+// the others look.
 export function scene({ count, frame, seed, columns }) {
   const grid = Array.from({ length: HEIGHT }, () => Array(columns).fill(null))
   for (let index = count - 1; index >= 0; index--) {
-    const { x, dir, moved } = zombieAt({ seed, index, frame, width: columns, size: SIZE })
-    // Mid-step on the frame it moves, feet alternating with each column.
-    const pose = SPRITES.zombie[moved ? 1 + (x % 2) : 0]
-    stamp(grid, dir < 0 ? mirror(pose) : pose, x)
+    const { x, dir, moved } = creatureAt({ seed, index, frame, width: columns, size: SIZE })
+    // On the frame it moves: in the air, then squashed on landing.
+    const pose = SPRITES.mochi[moved ? 1 + (x % 2) : 0]
+    const colors = { k: bodyColor({ kind: kindOf({ seed, index }), frame, index }), e: PALETTE.e }
+    stamp(grid, dir < 0 ? mirror(pose) : pose, x, colors)
   }
   return grid
 }
@@ -70,9 +94,9 @@ const DOT_BITS = [
   [0x40, 0x80],
 ]
 
-// A braille cell has only one color, so a red eye would paint the whole
-// head red. The eye is left unlit instead: a dark socket reads as an eye.
-const HOLES = new Set([PALETTE.r])
+// A braille cell has only one color, so the eye is left unlit: a dent in
+// the body reads as an eye.
+const HOLES = new Set([PALETTE.e])
 
 // Each 2×4 block of pixels becomes one braille character, painted in the
 // color most of its dots have (the first one seen wins a tie).

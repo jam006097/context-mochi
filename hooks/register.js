@@ -1,4 +1,4 @@
-// context-zombies: the fuller the context, the more zombies shamble about
+// context-zombies: the fuller the context, the more mochi hop about
 // above the prompt.
 import { contextTokens, band, contextWindow, windowFromUsage } from './context.js'
 import { emojiLine, lineWidth, columns } from './emoji.js'
@@ -17,8 +17,8 @@ let seed = 1
 export function register(on, options = {}) {
   const maxZombies = Number(options.max_zombies) || 12
 
-  // Animate five times a second while there is a horde (each zombie only
-  // takes a step every third frame).
+  // Animate five times a second while there is a horde (each one only
+  // hops every third frame).
   on('session.start', async ($, e, next) => {
     seed = ((await $.clock.now()) % 2147483647) | 0
     $.clock.every(FRAME_MS, () => {

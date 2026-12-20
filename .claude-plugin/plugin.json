@@ -1,7 +1,7 @@
 {
   "name": "context-zombies",
-  "version": "0.2.1",
-  "description": "Shows how full your context is as a zombie horde above the prompt. The fuller it gets, the more zombies chase the survivor.",
+  "version": "0.3.0",
+  "description": "Shows how full your context is as a crowd of little mochi hopping above the prompt. The fuller it gets, the more there are, with a rare silver or gold one now and then.",
   "author": {
     "name": "jam006097"
   },
@@ -16,8 +16,8 @@
     },
     "max_zombies": {
       "type": "number",
-      "title": "Max zombies",
-      "description": "How many zombies the horde has at 100%.",
+      "title": "Max mochi",
+      "description": "How many mochi there are at 100%.",
       "default": 12,
       "min": 1,
       "max": 40

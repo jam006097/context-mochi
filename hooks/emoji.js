@@ -1,8 +1,8 @@
-// Text fallback for apps without pixel art: zombies wandering a line of
+// Text fallback for apps without pixel art: mochi hopping along a line of
 // emoji. Pure functions only.
-import { zombieX } from './wander.js'
+import { creatureX } from './wander.js'
 
-const ZOMBIE = '🧟'
+const MOCHI = '🍡'
 const MIN_WIDTH = 8
 const MAX_WIDTH = 60
 
@@ -31,8 +31,8 @@ export function emojiLine({ count, frame, seed, width }) {
   const taken = Array(width).fill(false)
   const starts = new Set()
   for (let index = 0; index < count; index++) {
-    const want = zombieX({ seed, index, frame, width, size: 2 })
-    // Bumped into another zombie: stand at the nearest free spot instead.
+    const want = creatureX({ seed, index, frame, width, size: 2 })
+    // Bumped into another one: stand at the nearest free spot instead.
     const x = nearestFree(taken, want)
     if (x === -1) continue
     taken[x] = taken[x + 1] = true
@@ -41,7 +41,7 @@ export function emojiLine({ count, frame, seed, width }) {
   let out = ''
   for (let x = 0; x < width; x++) {
     if (starts.has(x)) {
-      out += ZOMBIE
+      out += MOCHI
       x += 1
     } else out += ' '
   }

@@ -1,13 +1,13 @@
 // ゾンビの歩き方の仕様（node --test tests/unit/*.spec.mjs）
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { random, zombieX, facing } from '../../hooks/wander.js'
+import { random, creatureX, facing } from '../../hooks/wander.js'
 
 const WIDTH = 60
 const SIZE = 6
 const ROOM = WIDTH - SIZE
 const path = (seed, i, frames, width = WIDTH, size = SIZE) =>
-  Array.from({ length: frames }, (_, f) => zombieX({ seed, index: i, frame: f, width, size }))
+  Array.from({ length: frames }, (_, f) => creatureX({ seed, index: i, frame: f, width, size }))
 const moves = (xs) => xs.slice(1).map((x, k) => x - xs[k])
 
 // 「区間」= 同じ向きに続けて歩いた歩数。壁で終わった区間は壁に止められたもの。
@@ -37,7 +37,7 @@ test('random: 同じ種と鍵からは同じ0以上1未満の数、種が違え�
   assert.notEqual(a, random(43, 7))
 })
 
-describe('zombieX: ゾンビのいる位置', () => {
+describe('creatureX: ゾンビのいる位置', () => {
   test('帯の外には出ない', () => {
     for (let i = 0; i < 12; i++) {
       for (const x of path(5, i, 600, 40, 6)) assert.ok(x >= 0 && x <= 34, `x=${x}`)
@@ -105,10 +105,10 @@ describe('zombieX: ゾンビのいる位置', () => {
   })
 
   test('前のフレームを聞き直しても同じ答えが返る', () => {
-    const later = zombieX({ seed: 4, index: 2, frame: 300, width: WIDTH, size: SIZE })
-    const early = zombieX({ seed: 4, index: 2, frame: 10, width: WIDTH, size: SIZE })
-    assert.equal(zombieX({ seed: 4, index: 2, frame: 10, width: WIDTH, size: SIZE }), early)
-    assert.equal(zombieX({ seed: 4, index: 2, frame: 300, width: WIDTH, size: SIZE }), later)
+    const later = creatureX({ seed: 4, index: 2, frame: 300, width: WIDTH, size: SIZE })
+    const early = creatureX({ seed: 4, index: 2, frame: 10, width: WIDTH, size: SIZE })
+    assert.equal(creatureX({ seed: 4, index: 2, frame: 10, width: WIDTH, size: SIZE }), early)
+    assert.equal(creatureX({ seed: 4, index: 2, frame: 300, width: WIDTH, size: SIZE }), later)
   })
 })
 

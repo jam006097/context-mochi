@@ -1,7 +1,7 @@
 // コンテキスト量の計算の仕様（node --test tests/unit/*.spec.mjs）
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { contextTokens, usageRatio, zombieCount, formatTokens, band, windowFromModel, windowFromUsage, contextWindow, FALLBACK_WINDOW } from '../../hooks/context.js'
+import { contextTokens, usageRatio, creatureCount, formatTokens, band, windowFromModel, windowFromUsage, contextWindow, FALLBACK_WINDOW } from '../../hooks/context.js'
 
 describe('contextTokens: 1回のリクエストでモデルが読んだ量をコンテキスト量とみなす', () => {
   test('入力・キャッシュ読み込み・キャッシュ書き込みを足し、出力は数えない', () => {
@@ -27,19 +27,19 @@ describe('usageRatio: 上限に対してどれだけ埋まったか', () => {
   })
 })
 
-describe('zombieCount: 埋まり具合に応じてゾンビが増える', () => {
+describe('creatureCount: 埋まり具合に応じてゾンビが増える', () => {
   test('空っぽならゾンビはいない', () => {
-    assert.equal(zombieCount(0, 12), 0)
+    assert.equal(creatureCount(0, 12), 0)
   })
   test('少しでも使えば1体は出る', () => {
-    assert.equal(zombieCount(0.001, 12), 1)
+    assert.equal(creatureCount(0.001, 12), 1)
   })
   test('半分で最大数の半分、満タンで最大数', () => {
-    assert.equal(zombieCount(0.5, 12), 6)
-    assert.equal(zombieCount(1, 12), 12)
+    assert.equal(creatureCount(0.5, 12), 6)
+    assert.equal(creatureCount(1, 12), 12)
   })
   test('最大数を超えては増えない', () => {
-    assert.equal(zombieCount(1.5, 12), 12)
+    assert.equal(creatureCount(1.5, 12), 12)
   })
 })
 

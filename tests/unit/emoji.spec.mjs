@@ -5,16 +5,16 @@ import { emojiLine, lineWidth } from '../../hooks/emoji.js'
 
 // 期待値は実装を使わずに数える（絵文字は端末で2マス）
 const widthOf = (line) => [...line].reduce((n, ch) => n + (ch.codePointAt(0) > 0xffff ? 2 : 1), 0)
-const zombiesIn = (line) => (line.match(/🧟/g) ?? []).length
+const mochiIn = (line) => (line.match(/🍡/g) ?? []).length
 
 describe('emojiLine: ドット絵が描けない画面での絵文字表示', () => {
-  test('ゾンビ以外は空白だけ', () => {
+  test('もち以外は空白だけ', () => {
     const line = emojiLine({ count: 4, frame: 0, seed: 1, width: 40 })
-    assert.equal(line.replace(/🧟/g, '').trim(), '')
+    assert.equal(line.replace(/🍡/g, '').trim(), '')
   })
   test('場所が足りる限り、ぶつかっても全員表示される', () => {
     for (let frame = 0; frame < 50; frame++) {
-      assert.equal(zombiesIn(emojiLine({ count: 8, frame, seed: 3, width: 40 })), 8, `frame ${frame}`)
+      assert.equal(mochiIn(emojiLine({ count: 8, frame, seed: 3, width: 40 })), 8, `frame ${frame}`)
     }
   })
   test('時間がたつと並びが変わる', () => {
@@ -22,7 +22,7 @@ describe('emojiLine: ドット絵が描けない画面での絵文字表示', ()
     const after = emojiLine({ count: 4, frame: 6, seed: 1, width: 40 })
     assert.notEqual(before, after)
   })
-  test('ゾンビが多すぎても指定の幅からはみ出さない', () => {
+  test('もちが多すぎても指定の幅からはみ出さない', () => {
     for (let frame = 0; frame < 30; frame++) {
       assert.ok(widthOf(emojiLine({ count: 12, frame, seed: 2, width: 20 })) <= 20, `frame ${frame}`)
     }

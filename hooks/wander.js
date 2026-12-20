@@ -1,5 +1,5 @@
-// How each zombie shambles: a few slow steps one way, a pause, then back
-// the other way; now and then a long trudge in one direction. Seeded, so
+// How each one wanders: a few slow hops one way, a pause, then back
+// the other way; now and then a long run in one direction. Seeded, so
 // tests can pin it down.
 
 // A number in 0..1 from a seed and a key (a small integer hash).
@@ -48,7 +48,7 @@ function advance(s) {
     }
     return
   }
-  // A step every third frame: zombies are slow.
+  // A hop every third frame: they are slow.
   s.phase = (s.phase + 1) % STEP_EVERY
   if (s.phase !== 0) return
   if (nextRandom(s) < 0.1) return // stumbles, no progress
@@ -68,11 +68,11 @@ function advance(s) {
   }
 }
 
-// The animation only moves forward, so keep each zombie's latest state and
+// The animation only moves forward, so keep each one's latest state and
 // walk on from there. Asking for an earlier frame starts again from 0.
 const walkers = new Map()
 
-export function zombieAt({ seed, index, frame, width, size }) {
+export function creatureAt({ seed, index, frame, width, size }) {
   const key = `${seed}:${index}:${width}:${size}`
   let s = walkers.get(key)
   if (s === undefined || s.frame > frame) {
@@ -84,7 +84,7 @@ export function zombieAt({ seed, index, frame, width, size }) {
   return { x: s.x, dir: s.dir, moved: s.moved }
 }
 
-export const zombieX = (where) => zombieAt(where).x
+export const creatureX = (where) => creatureAt(where).x
 
 // 1 = facing right, -1 = facing left.
-export const facing = (where) => zombieAt(where).dir
+export const facing = (where) => creatureAt(where).dir

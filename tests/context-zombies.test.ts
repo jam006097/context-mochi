@@ -43,13 +43,13 @@ async function step($: any, extra: Record<string, unknown> = {}) {
   return s.value
 }
 
-const zombiesIn = (text: string) => (text.match(/🧟/g) ?? []).length
-const hordeText = async (ui: any) => (await ui.find({ type: 'Text', text: /🧟/ }))?.children?.join('') ?? ''
+const mochiIn = (text: string) => (text.match(/🍡/g) ?? []).length
+const hordeText = async (ui: any) => (await ui.find({ type: 'Text', text: /🍡/ }))?.children?.join('') ?? ''
 
-test('no zombies before the first request', async ($, on) => {
+test('no mochi before the first request', async ($, on) => {
   stubModel(on)
   const ui = await $.ui.mount(BAND)
-  expect(await ui.find({ type: 'Text', text: /🧟/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /🍡/ })).toBeUndefined()
 })
 
 test('half the context brings half the horde', { options: { full_at_tokens: 400_000 } }, async ($, on) => {
@@ -57,7 +57,7 @@ test('half the context brings half the horde', { options: { full_at_tokens: 400_
   model.usage = usageOf(200_000)
   await step($)
   const ui = await $.ui.mount(BAND)
-  expect(zombiesIn(await hordeText(ui))).toBe(6)
+  expect(mochiIn(await hordeText(ui))).toBe(6)
   expect(await ui.find({ type: 'Text', text: /50% 200k\/400k/ })).toBeDefined()
 })
 
@@ -68,7 +68,7 @@ test('a subagent request does not change the horde', { options: { full_at_tokens
   model.usage = usageOf(380_000)
   await step($, { agentId: 'sub-1' })
   const ui = await $.ui.mount(BAND)
-  expect(zombiesIn(await hordeText(ui))).toBe(3)
+  expect(mochiIn(await hordeText(ui))).toBe(3)
 })
 
 test('the model reply passes through unchanged', async ($, on) => {
@@ -84,7 +84,7 @@ test('/clear wipes out the horde', async ($, on) => {
   await step($)
   await $.classic.SessionStart({ source: 'clear' })
   const ui = await $.ui.mount(BAND)
-  expect(await ui.find({ type: 'Text', text: /🧟/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /🍡/ })).toBeUndefined()
 })
 
 test('the crowd wanders about as time passes', async ($, on) => {
@@ -112,7 +112,7 @@ test('the terminal draws the horde as pixel art', { options: { full_at_tokens: 4
   expect(await ui.find({ type: 'Text', text: /50% 200k\/400k/ })).toBeDefined()
 })
 
-test('the pixel zombies shamble as time passes', async ($, on) => {
+test('the dot-art mochi hop as time passes', async ($, on) => {
   const model = stubModel(on)
   const clock = mock.clock(on)
   on('session.start', () => ({ cwd: '/work' }))
@@ -131,7 +131,7 @@ test('at the configured limit the label turns red', { options: { full_at_tokens:
   model.usage = usageOf(100_000)
   await step($)
   const ui = await $.ui.mount(BAND)
-  expect(zombiesIn(await hordeText(ui))).toBe(12)
+  expect(mochiIn(await hordeText(ui))).toBe(12)
   const label = await ui.find({ type: 'Text', text: /100%/ })
   expect(label.props.color).toBe('red')
 })
