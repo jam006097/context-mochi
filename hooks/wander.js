@@ -1,6 +1,16 @@
-// How each one wanders: a few slow hops one way, a pause, then back
+// How each mochi wanders: a few slow hops one way, a pause, then back
 // the other way; now and then a long run in one direction. Seeded, so
-// tests can pin it down.
+// tests can pin it down. Pure apart from a cache of walkers.
+
+// Frames per step. Each step is one dot (half a terminal column).
+const STEP_EVERY = 3
+
+const LONG_RUN_CHANCE = 0.18 // a leg of 8..16 steps instead of 3..4
+const STUMBLE_CHANCE = 0.1 // a step that makes no progress
+const SHORT_PAUSE_CHANCE = 0.3 // a pause of one step instead of 2..6
+const TURN_CHANCE = 0.85 // after a pause, walk back the other way
+
+const CACHE_LIMIT = 512
 
 // A number in 0..1 from a seed and a key (a small integer hash).
 export function random(seed, key) {
@@ -19,10 +29,17 @@ function nextRandom(state) {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296
 }
 
-// Frames per step. Each step is one dot (half a terminal column).
-const STEP_EVERY = 3
+const randomInt = (s, from, count) => from + Math.floor(nextRandom(s) * count)
 
-const legLength = (s) => (nextRandom(s) < 0.18 ? 8 + Math.floor(nextRandom(s) * 9) : 3 + Math.floor(nextRandom(s) * 2))
+// Steps to walk before pausing.
+function legLength(s) {
+  return nextRandom(s) < LONG_RUN_CHANCE ? randomInt(s, 8, 9) : randomInt(s, 3, 2)
+}
+
+// Frames to stand still after a leg.
+function pauseLength(s) {
+  return (nextRandom(s) < SHORT_PAUSE_CHANCE ? 1 : randomInt(s, 2, 5)) * STEP_EVERY
+}
 
 function start({ seed, index, width, size }) {
   const room = Math.max(0, width - size)
@@ -32,28 +49,26 @@ function start({ seed, index, width, size }) {
   s.dir = nextRandom(s) < 0.5 ? -1 : 1
   s.left = legLength(s)
   s.pause = 0
-  s.phase = Math.floor(nextRandom(s) * STEP_EVERY)
+  s.phase = randomInt(s, 0, STEP_EVERY)
   s.moved = false
   return s
 }
 
-function advance(s) {
-  s.frame += 1
-  s.moved = false
-  if (s.pause > 0) {
-    s.pause -= 1
-    if (s.pause === 0) {
-      if (nextRandom(s) < 0.85) s.dir = -s.dir
-      s.left = legLength(s)
-    }
-    return
-  }
-  // A hop every third frame: they are slow.
+function rest(s) {
+  s.pause -= 1
+  if (s.pause > 0) return
+  if (nextRandom(s) < TURN_CHANCE) s.dir = -s.dir
+  s.left = legLength(s)
+}
+
+function step(s) {
+  // A hop every STEP_EVERY frames: they are slow.
   s.phase = (s.phase + 1) % STEP_EVERY
   if (s.phase !== 0) return
-  if (nextRandom(s) < 0.1) return // stumbles, no progress
+  if (nextRandom(s) < STUMBLE_CHANCE) return
   const x = s.x + s.dir
   if (x < 0 || x > s.room) {
+    // Bumped into the edge: turn back.
     s.dir = -s.dir
     s.left = legLength(s)
     return
@@ -61,22 +76,28 @@ function advance(s) {
   s.x = x
   s.moved = true
   s.left -= 1
-  if (s.left === 0) {
-    // Turn around after a short or a longer pause (it keeps facing the
-    // way it walked until it turns). Pauses are counted in steps.
-    s.pause = (nextRandom(s) < 0.3 ? 1 : 2 + Math.floor(nextRandom(s) * 5)) * STEP_EVERY
-  }
+  // It keeps facing the way it walked until the pause is over.
+  if (s.left === 0) s.pause = pauseLength(s)
+}
+
+function advance(s) {
+  s.frame += 1
+  s.moved = false
+  if (s.pause > 0) rest(s)
+  else step(s)
 }
 
 // The animation only moves forward, so keep each one's latest state and
 // walk on from there. Asking for an earlier frame starts again from 0.
 const walkers = new Map()
 
+// Where the index-th mochi is on a frame: x (0..width-size), dir (1 =
+// facing right, -1 = left) and whether it hopped on this frame.
 export function creatureAt({ seed, index, frame, width, size }) {
   const key = `${seed}:${index}:${width}:${size}`
   let s = walkers.get(key)
   if (s === undefined || s.frame > frame) {
-    if (walkers.size > 512) walkers.clear()
+    if (walkers.size > CACHE_LIMIT) walkers.clear()
     s = start({ seed, index, width, size })
     walkers.set(key, s)
   }
@@ -85,6 +106,3 @@ export function creatureAt({ seed, index, frame, width, size }) {
 }
 
 export const creatureX = (where) => creatureAt(where).x
-
-// 1 = facing right, -1 = facing left.
-export const facing = (where) => creatureAt(where).dir

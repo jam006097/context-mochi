@@ -1,7 +1,7 @@
-// コンテキスト量の計算の仕様（node --test tests/unit/*.spec.mjs）
+// コンテキスト量と帯の中身の仕様（node --test tests/unit/*.spec.mjs）
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { contextTokens, usageRatio, creatureCount, formatTokens, band, windowFromModel, windowFromUsage, contextWindow, FALLBACK_WINDOW } from '../../hooks/context.js'
+import { contextTokens, clearsContext, usageRatio, creatureCount, formatTokens, band } from '../../hooks/context.js'
 
 describe('contextTokens: 1回のリクエストでモデルが読んだ量をコンテキスト量とみなす', () => {
   test('入力・キャッシュ読み込み・キャッシュ書き込みを足し、出力は数えない', () => {
@@ -17,6 +17,16 @@ describe('contextTokens: 1回のリクエストでモデルが読んだ量をコ
   })
 })
 
+describe('clearsContext: コンテキストが空になる始まり方', () => {
+  test('/clear と自動圧縮(compact)で空になる', () => {
+    assert.equal(clearsContext('clear'), true)
+    assert.equal(clearsContext('compact'), true)
+  })
+  test('起動や再開(resume)では空にならない', () => {
+    for (const source of ['startup', 'resume', undefined]) assert.equal(clearsContext(source), false, String(source))
+  })
+})
+
 describe('usageRatio: 上限に対してどれだけ埋まったか', () => {
   test('上限40万に対して10万なら25%', () => {
     assert.equal(usageRatio(100_000, 400_000), 0.25)
@@ -27,12 +37,17 @@ describe('usageRatio: 上限に対してどれだけ埋まったか', () => {
   })
 })
 
-describe('creatureCount: 埋まり具合に応じてゾンビが増える', () => {
-  test('空っぽならゾンビはいない', () => {
+describe('creatureCount: 埋まり具合に応じてもちが増える', () => {
+  test('空っぽ(やマイナス)ならもちはいない', () => {
     assert.equal(creatureCount(0, 12), 0)
+    assert.equal(creatureCount(-0.5, 12), 0)
   })
-  test('少しでも使えば1体は出る', () => {
+  test('少しでも使えば1匹は出る', () => {
     assert.equal(creatureCount(0.001, 12), 1)
+  })
+  test('区切り(12分の1)をちょうど越えたところで1匹増える', () => {
+    assert.equal(creatureCount(1 / 12, 12), 1)
+    assert.equal(creatureCount(1 / 12 + 0.0001, 12), 2)
   })
   test('半分で最大数の半分、満タンで最大数', () => {
     assert.equal(creatureCount(0.5, 12), 6)
@@ -47,6 +62,12 @@ describe('formatTokens: トークン数を短く表す', () => {
   test('千未満はそのまま、千以上はk、百万以上はM', () => {
     assert.deepEqual([950, 12_345, 400_000, 1_000_000].map(formatTokens), ['950', '12k', '400k', '1M'])
   })
+  test('区切りの前後', () => {
+    assert.deepEqual([999, 1000, 1_250_000].map(formatTokens), ['999', '1k', '1.3M'])
+  })
+  test('100万の手前で四捨五入すると1Mになるときは、1000kではなく1Mと書く', () => {
+    assert.deepEqual([999_499, 999_500, 999_999].map(formatTokens), ['999k', '1M', '1M'])
+  })
 })
 
 describe('band: プロンプトの上に出す帯の中身', () => {
@@ -54,8 +75,9 @@ describe('band: プロンプトの上に出す帯の中身', () => {
 
   test('まだコンテキストが無ければ帯は出さない', () => {
     assert.equal(at(0), null)
+    assert.equal(at(-1), null)
   })
-  test('半分使ったら、ゾンビ6体と「50% 200k/400k」', () => {
+  test('半分使ったら、もち6匹と「50% 200k/400k」', () => {
     assert.deepEqual(at(200_000), { ratio: 0.5, count: 6, color: 'yellow', bold: false, label: '50% 200k/400k' })
   })
   test('50%未満は緑、80%未満は黄、80%からは太字の赤', () => {
@@ -66,58 +88,8 @@ describe('band: プロンプトの上に出す帯の中身', () => {
     assert.equal(at(600_000).label, '100% 600k/400k')
   })
   test('%は切り捨て(ステータスラインと同じ数字になるように)', () => {
-    const shown = band({ tokens: 117_000, fullAt: 1_000_000, maxMochi: 12 })
-    assert.equal(shown.label, '11% 117k/1M')
-  })
-})
-
-describe('windowFromModel: モデル名からコンテキストの大きさを読む', () => {
-  test('[1m] の付いたモデルは100万', () => {
-    assert.equal(windowFromModel('claude-opus-5-5[1m]'), 1_000_000)
-    assert.equal(windowFromModel('opus[1M]'), 1_000_000)
-  })
-  test('印がなければわからない(null)', () => {
-    assert.equal(windowFromModel('claude-opus-5-5'), null)
-    assert.equal(windowFromModel(undefined), null)
-  })
-})
-
-describe('windowFromUsage: Claude Code が教えてくれる大きさを拾う', () => {
-  test('名前に window を含む数を使う', () => {
-    assert.equal(windowFromUsage({ contextWindowSize: 1_000_000 }), 1_000_000)
-    assert.equal(windowFromUsage({ context_window_size: 200_000 }), 200_000)
-  })
-  test('window の中に入っている大きさも拾う', () => {
-    assert.equal(windowFromUsage({ contextWindow: { used: 117_000, size: 1_000_000 } }), 1_000_000)
-    assert.equal(windowFromUsage({ context: { window: { max: 200_000 } } }), 200_000)
-  })
-  test('自動圧縮の目安(compact)は大きさとみなさない', () => {
-    assert.equal(windowFromUsage({ autoCompactWindow: 850_000, contextWindowSize: 1_000_000 }), 1_000_000)
-    assert.equal(windowFromUsage({ autoCompactWindow: 850_000 }), null)
-  })
-  test('使った量(tokens や used)を大きさと取り違えない', () => {
-    assert.equal(windowFromUsage({ contextWindow: { tokens: 117_000, used: 117_000, size: 1_000_000 } }), 1_000_000)
-  })
-  test('何も教えてくれなければ null(小さすぎる数や関係ない数は使わない)', () => {
-    assert.equal(windowFromUsage(undefined), null)
-    assert.equal(windowFromUsage({}), null)
-    assert.equal(windowFromUsage({ contextWindow: 3 }), null)
-    assert.equal(windowFromUsage({ totalInputTokens: 900_000 }), null)
-  })
-})
-
-describe('contextWindow: 何トークンで100%とみなすか', () => {
-  test('設定した数があればそれを使う', () => {
-    assert.equal(contextWindow({ configured: 400_000, reported: 1_000_000, model: 'x[1m]' }), 400_000)
-  })
-  test('設定がなければ Claude Code が教えてくれた大きさ', () => {
-    assert.equal(contextWindow({ configured: 0, reported: 200_000, model: 'x[1m]' }), 200_000)
-  })
-  test('それもなければモデル名から', () => {
-    assert.equal(contextWindow({ configured: 0, reported: null, model: 'x[1m]' }), 1_000_000)
-  })
-  test('何もわからなければ100万', () => {
-    assert.equal(contextWindow({}), FALLBACK_WINDOW)
-    assert.equal(FALLBACK_WINDOW, 1_000_000)
+    const label = (tokens) => band({ tokens, fullAt: 1_000_000, maxMochi: 12 }).label
+    assert.equal(label(117_000), '11% 117k/1M')
+    assert.equal(label(999_999), '99% 1M/1M')
   })
 })

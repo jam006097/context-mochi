@@ -1,6 +1,10 @@
 // How full the context is, and what the band above the prompt says about
 // it. Pure functions only, so plain `node --test` can check them.
 
+// From here the label turns yellow, then bold red.
+const WARN_AT = 0.5
+const ALERT_AT = 0.8
+
 // Tokens the model had to read this step = the current context size.
 export function contextTokens(usage) {
   if (!usage) return null
@@ -9,6 +13,11 @@ export function contextTokens(usage) {
     (usage.cache_read_input_tokens ?? 0) +
     (usage.cache_creation_input_tokens ?? 0)
   )
+}
+
+// /clear and auto-compaction start the context over.
+export function clearsContext(source) {
+  return source === 'clear' || source === 'compact'
 }
 
 export function usageRatio(tokens, fullAt) {
@@ -22,14 +31,21 @@ export function creatureCount(ratio, max) {
 
 export function formatTokens(n) {
   if (n < 1000) return String(n)
-  if (n < 1_000_000) return `${Math.round(n / 1000)}k`
+  const thousands = Math.round(n / 1000)
+  // 999,999 rounds to 1000k: say 1M instead.
+  if (thousands < 1000) return `${thousands}k`
   return `${Number((n / 1_000_000).toFixed(1))}M`
 }
 
 function colorFor(ratio) {
-  if (ratio >= 0.8) return 'red'
-  if (ratio >= 0.5) return 'yellow'
+  if (ratio >= ALERT_AT) return 'red'
+  if (ratio >= WARN_AT) return 'yellow'
   return 'green'
+}
+
+// Rounded down, as Claude Code's status line shows it.
+function labelFor(ratio, tokens, fullAt) {
+  return `${Math.floor(ratio * 100)}% ${formatTokens(tokens)}/${formatTokens(fullAt)}`
 }
 
 // Everything the band shows except the drawing. null = no band.
@@ -40,49 +56,7 @@ export function band({ tokens, fullAt, maxMochi }) {
     ratio,
     count: creatureCount(ratio, maxMochi),
     color: colorFor(ratio),
-    bold: ratio >= 0.8,
-    // Rounded down, as Claude Code's status line shows it.
-    label: `${Math.floor(ratio * 100)}% ${formatTokens(tokens)}/${formatTokens(fullAt)}`,
+    bold: ratio >= ALERT_AT,
+    label: labelFor(ratio, tokens, fullAt),
   }
-}
-
-// How big the context window is. Models differ (200k, 1M, ...), so a fixed
-// limit shows the wrong percentage.
-
-// Used when nothing tells us the size: current models have a 1M window.
-export const FALLBACK_WINDOW = 1_000_000
-
-const MIN_WINDOW = 10_000
-const SIZE_KEYS = /^(size|max|limit|total)$/i
-
-// "opus[1m]", "claude-opus-5-5[1m]": the 1M-context variant.
-export function windowFromModel(model) {
-  return typeof model === 'string' && /\[1m\]/i.test(model) ? 1_000_000 : null
-}
-
-const isSize = (n) => typeof n === 'number' && Number.isFinite(n) && n >= MIN_WINDOW
-
-// Whatever Claude Code reports about the session, searched for a number
-// named like a context window ({ contextWindowSize }, { contextWindow: {
-// size } }, ...). null when there is none.
-export function windowFromUsage(info, depth = 0, inWindow = false) {
-  if (info === null || typeof info !== 'object' || depth > 3) return null
-  // An auto-compact threshold is not the window itself.
-  const entries = Object.entries(info).filter(([key]) => !/compact/i.test(key))
-  for (const [key, value] of entries) {
-    const windowKey = /window/i.test(key)
-    if ((windowKey || (inWindow && SIZE_KEYS.test(key))) && isSize(value)) return value
-  }
-  for (const [key, value] of entries) {
-    const found = windowFromUsage(value, depth + 1, inWindow || /window/i.test(key))
-    if (found !== null) return found
-  }
-  return null
-}
-
-// The setting wins; then what Claude Code reports; then the model's name.
-export function contextWindow({ configured, reported, model } = {}) {
-  if (Number(configured) > 0) return Number(configured)
-  if (isSize(reported)) return reported
-  return windowFromModel(model) ?? FALLBACK_WINDOW
 }

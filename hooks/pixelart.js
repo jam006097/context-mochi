@@ -1,14 +1,13 @@
-// Dot art for the terminal's Raster element. Pure functions only.
+// Dot art of the mochi for the terminal. Pure functions only.
 import { creatureAt, random } from './wander.js'
-
-// The value that means "use the terminal's default color".
-export const DEFAULT_COLOR = 0x01000000
+import { toCells, DOTS_ACROSS } from './braille.js'
 
 // The eye. It is never drawn: braille gives one color per cell, so an
 // eye is a dent (an unlit dot) in the body.
 export const PALETTE = {
   e: 0x202020,
 }
+const UNLIT = [PALETTE.e]
 
 // Mochi: soft, squishy blobs. Most are light blue; now and then a rare
 // silver or gold one turns up and glints.
@@ -20,14 +19,28 @@ export const KINDS = {
 
 // 8 dots tall = 2 terminal rows with braille; k = body, e = eye. A flat,
 // round-cornered lump (no point on top), eyes toward where it is going.
-// Resting, then a hop (off the ground) and a squashed landing.
+export const POSES = { rest: 0, hop: 1, land: 2 }
 export const SPRITES = {
   mochi: [
+    // rest
     ['......', '......', '.kkkk.', 'kkkkkk', 'kkekek', 'kkkkkk', 'kkkkkk', '.kkkk.'],
+    // hop: off the ground
     ['.kkkk.', 'kkkkkk', 'kkekek', 'kkkkkk', 'kkkkkk', '.kkkk.', '......', '......'],
+    // land: squashed
     ['......', '......', '......', '.kkkk.', 'kkekek', 'kkkkkk', 'kkkkkk', 'kkkkkk'],
   ],
 }
+
+const HEIGHT = SPRITES.mochi[0].length
+const SIZE = SPRITES.mochi[0][0].length
+const MAX_COLUMNS = 72
+const MIN_COLUMNS = 12
+
+// Rare ones glint for GLINT_FRAMES out of every GLINT_EVERY, each on its
+// own beat.
+const GLINT_EVERY = 16
+const GLINT_FRAMES = 2
+const GLINT_OFFSET = 5
 
 // Which kind the index-th mochi is, fixed for the session. The first one
 // is always plain.
@@ -39,21 +52,18 @@ export function kindOf({ seed, index }) {
   return 'plain'
 }
 
-// Rare ones glint for 2 frames out of every 16, each on its own beat.
 export function bodyColor({ kind, frame, index }) {
   const { body, shine } = KINDS[kind]
-  return (frame + index * 5) % 16 < 2 ? shine : body
+  return (frame + index * GLINT_OFFSET) % GLINT_EVERY < GLINT_FRAMES ? shine : body
 }
 
-// One terminal cell holds 2 dots across and 4 down (a braille character).
-export const DOTS_ACROSS = 2
-const DOTS_DOWN = 4
+// On the frame it moves it is in the air or squashed on landing, by turns.
+export function poseFor({ moved, x }) {
+  if (!moved) return POSES.rest
+  return x % 2 === 0 ? POSES.hop : POSES.land
+}
 
-const HEIGHT = 8
-const SIZE = 6
-const MAX_COLUMNS = 72
-const MIN_COLUMNS = 12
-
+// How many terminal columns the band uses.
 export function sceneColumns(available) {
   return Math.max(MIN_COLUMNS, Math.min(MAX_COLUMNS, available))
 }
@@ -71,80 +81,21 @@ function stamp(grid, sprite, x, colors) {
   })
 }
 
-// A grid of pixel colors (null = empty) with `count` mochi hopping about.
-// Newer ones are drawn behind older ones, so a newcomer never changes how
-// the others look.
+// A grid of dot colors (null = empty), `columns` dots wide, with `count`
+// mochi hopping about. Newer ones are drawn behind older ones, so a
+// newcomer never changes how the others look.
 export function scene({ count, frame, seed, columns }) {
   const grid = Array.from({ length: HEIGHT }, () => Array(columns).fill(null))
   for (let index = count - 1; index >= 0; index--) {
     const { x, dir, moved } = creatureAt({ seed, index, frame, width: columns, size: SIZE })
-    // On the frame it moves: in the air, then squashed on landing.
-    const pose = SPRITES.mochi[moved ? 1 + (x % 2) : 0]
+    const pose = SPRITES.mochi[poseFor({ moved, x })]
     const colors = { k: bodyColor({ kind: kindOf({ seed, index }), frame, index }), e: PALETTE.e }
     stamp(grid, dir < 0 ? mirror(pose) : pose, x, colors)
   }
   return grid
 }
 
-// Braille dot bits, indexed [y][x] inside one cell.
-const DOT_BITS = [
-  [0x01, 0x08],
-  [0x02, 0x10],
-  [0x04, 0x20],
-  [0x40, 0x80],
-]
-
-// A braille cell has only one color, so the eye is left unlit: a dent in
-// the body reads as an eye.
-const HOLES = new Set([PALETTE.e])
-
-// Each 2×4 block of pixels becomes one braille character, painted in the
-// color most of its dots have (the first one seen wins a tie).
-export function toCells(pixels) {
-  const width = Math.max(0, ...pixels.map((row) => row.length))
-  const rows = []
-  for (let y0 = 0; y0 < pixels.length; y0 += DOTS_DOWN) {
-    const row = []
-    for (let x0 = 0; x0 < width; x0 += DOTS_ACROSS) {
-      let bits = 0
-      const counts = new Map()
-      for (let dy = 0; dy < DOTS_DOWN; dy++) {
-        for (let dx = 0; dx < DOTS_ACROSS; dx++) {
-          const c = pixels[y0 + dy]?.[x0 + dx] ?? null
-          if (c === null || HOLES.has(c)) continue
-          bits |= DOT_BITS[dy][dx]
-          counts.set(c, (counts.get(c) ?? 0) + 1)
-        }
-      }
-      if (bits === 0) {
-        row.push([' ', DEFAULT_COLOR, DEFAULT_COLOR])
-        continue
-      }
-      let color = null
-      let most = 0
-      for (const [c, n] of counts) if (n > most) [color, most] = [c, n]
-      row.push([String.fromCodePoint(0x2800 + bits), color, DEFAULT_COLOR])
-    }
-    rows.push(row)
-  }
-  return rows
-}
-
-const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
-
-// A Raster's bytes always come in twelves (three uint32 per cell), so the
-// length is a multiple of 3 and no '=' padding is ever needed.
-function base64(bytes) {
-  let out = ''
-  for (let i = 0; i < bytes.length; i += 3) {
-    const n = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2]
-    out += B64[(n >> 18) & 63] + B64[(n >> 12) & 63] + B64[(n >> 6) & 63] + B64[n & 63]
-  }
-  return out
-}
-
-// The packed string a Raster takes: three uint32 per cell, little-endian.
-export function packCells(cells) {
-  const numbers = cells.flat().flatMap(([ch, fg, bg]) => [ch.codePointAt(0), fg, bg])
-  return base64(new Uint8Array(Uint32Array.from(numbers).buffer))
+// The horde as terminal cells, `columns` cells wide, eyes left as dents.
+export function drawHorde({ count, frame, seed, columns }) {
+  return toCells(scene({ count, frame, seed, columns: columns * DOTS_ACROSS }), { unlit: UNLIT })
 }
