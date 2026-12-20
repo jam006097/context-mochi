@@ -1,7 +1,7 @@
 // コンテキスト量の計算の仕様（node --test tests/unit/*.spec.mjs）
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { contextTokens, usageRatio, zombieCount, formatTokens, band } from '../../hooks/context.js'
+import { contextTokens, usageRatio, zombieCount, formatTokens, band, windowFromModel, windowFromUsage, contextWindow, FALLBACK_WINDOW } from '../../hooks/context.js'
 
 describe('contextTokens: 1回のリクエストでモデルが読んだ量をコンテキスト量とみなす', () => {
   test('入力・キャッシュ読み込み・キャッシュ書き込みを足し、出力は数えない', () => {
@@ -64,5 +64,60 @@ describe('band: プロンプトの上に出す帯の中身', () => {
   })
   test('上限を超えても100%と表示する', () => {
     assert.equal(at(600_000).label, '100% 600k/400k')
+  })
+  test('%は切り捨て(ステータスラインと同じ数字になるように)', () => {
+    const shown = band({ tokens: 117_000, fullAt: 1_000_000, maxZombies: 12 })
+    assert.equal(shown.label, '11% 117k/1M')
+  })
+})
+
+describe('windowFromModel: モデル名からコンテキストの大きさを読む', () => {
+  test('[1m] の付いたモデルは100万', () => {
+    assert.equal(windowFromModel('claude-opus-5-5[1m]'), 1_000_000)
+    assert.equal(windowFromModel('opus[1M]'), 1_000_000)
+  })
+  test('印がなければわからない(null)', () => {
+    assert.equal(windowFromModel('claude-opus-5-5'), null)
+    assert.equal(windowFromModel(undefined), null)
+  })
+})
+
+describe('windowFromUsage: Claude Code が教えてくれる大きさを拾う', () => {
+  test('名前に window を含む数を使う', () => {
+    assert.equal(windowFromUsage({ contextWindowSize: 1_000_000 }), 1_000_000)
+    assert.equal(windowFromUsage({ context_window_size: 200_000 }), 200_000)
+  })
+  test('window の中に入っている大きさも拾う', () => {
+    assert.equal(windowFromUsage({ contextWindow: { used: 117_000, size: 1_000_000 } }), 1_000_000)
+    assert.equal(windowFromUsage({ context: { window: { max: 200_000 } } }), 200_000)
+  })
+  test('自動圧縮の目安(compact)は大きさとみなさない', () => {
+    assert.equal(windowFromUsage({ autoCompactWindow: 850_000, contextWindowSize: 1_000_000 }), 1_000_000)
+    assert.equal(windowFromUsage({ autoCompactWindow: 850_000 }), null)
+  })
+  test('使った量(tokens や used)を大きさと取り違えない', () => {
+    assert.equal(windowFromUsage({ contextWindow: { tokens: 117_000, used: 117_000, size: 1_000_000 } }), 1_000_000)
+  })
+  test('何も教えてくれなければ null(小さすぎる数や関係ない数は使わない)', () => {
+    assert.equal(windowFromUsage(undefined), null)
+    assert.equal(windowFromUsage({}), null)
+    assert.equal(windowFromUsage({ contextWindow: 3 }), null)
+    assert.equal(windowFromUsage({ totalInputTokens: 900_000 }), null)
+  })
+})
+
+describe('contextWindow: 何トークンで100%とみなすか', () => {
+  test('設定した数があればそれを使う', () => {
+    assert.equal(contextWindow({ configured: 400_000, reported: 1_000_000, model: 'x[1m]' }), 400_000)
+  })
+  test('設定がなければ Claude Code が教えてくれた大きさ', () => {
+    assert.equal(contextWindow({ configured: 0, reported: 200_000, model: 'x[1m]' }), 200_000)
+  })
+  test('それもなければモデル名から', () => {
+    assert.equal(contextWindow({ configured: 0, reported: null, model: 'x[1m]' }), 1_000_000)
+  })
+  test('何もわからなければ100万', () => {
+    assert.equal(contextWindow({}), FALLBACK_WINDOW)
+    assert.equal(FALLBACK_WINDOW, 1_000_000)
   })
 })

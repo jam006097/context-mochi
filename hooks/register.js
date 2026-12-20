@@ -1,6 +1,6 @@
 // context-zombies: the fuller the context, the more zombies shamble about
 // above the prompt.
-import { contextTokens, band } from './context.js'
+import { contextTokens, band, contextWindow, windowFromUsage } from './context.js'
 import { emojiLine, lineWidth, columns } from './emoji.js'
 import { scene, sceneColumns, toCells, packCells, DOTS_ACROSS } from './pixelart.js'
 
@@ -8,11 +8,13 @@ const FRAME_MS = 200
 
 let tokens = 0
 let frame = 0
+// What sets 100%: the model in use and the window Claude Code reports.
+let model
+let reported = null
 // Picks this session's dance. Fixed until session.start, so tests can pin it.
 let seed = 1
 
 export function register(on, options = {}) {
-  const fullAt = Number(options.full_at_tokens) || 400_000
   const maxZombies = Number(options.max_zombies) || 12
 
   // Animate five times a second while there is a horde (each zombie only
@@ -34,6 +36,20 @@ export function register(on, options = {}) {
       const t = contextTokens(result?.usage)
       if (t !== null) {
         tokens = t
+        model = e.model ?? model
+        // Ask Claude Code how big the window is, without holding up the turn.
+        // Where it can't say, the model's name decides.
+        try {
+          Promise.resolve($.session.usage())
+            .then((info) => {
+              const size = windowFromUsage(info)
+              if (size !== null && size !== reported) {
+                reported = size
+                $.ui.invalidate('ui.render')
+              }
+            })
+            .catch(() => {})
+        } catch {}
         $.ui.invalidate('ui.render')
       }
     }
@@ -50,6 +66,7 @@ export function register(on, options = {}) {
   })
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+    const fullAt = contextWindow({ configured: options.full_at_tokens, reported, model })
     const shown = band({ tokens, fullAt, maxZombies })
     if (shown === null) return next(e)
     const { Box, Text, Raster } = $.ui.resolve(e)

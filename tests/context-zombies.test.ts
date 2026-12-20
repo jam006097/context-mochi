@@ -52,7 +52,7 @@ test('no zombies before the first request', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /🧟/ })).toBeUndefined()
 })
 
-test('half the context brings half the horde', async ($, on) => {
+test('half the context brings half the horde', { options: { full_at_tokens: 400_000 } }, async ($, on) => {
   const model = stubModel(on)
   model.usage = usageOf(200_000)
   await step($)
@@ -61,7 +61,7 @@ test('half the context brings half the horde', async ($, on) => {
   expect(await ui.find({ type: 'Text', text: /50% 200k\/400k/ })).toBeDefined()
 })
 
-test('a subagent request does not change the horde', async ($, on) => {
+test('a subagent request does not change the horde', { options: { full_at_tokens: 400_000 } }, async ($, on) => {
   const model = stubModel(on)
   model.usage = usageOf(100_000)
   await step($)
@@ -101,7 +101,7 @@ test('the crowd wanders about as time passes', async ($, on) => {
   expect(after).not.toBe(before)
 })
 
-test('the terminal draws the horde as pixel art', async ($, on) => {
+test('the terminal draws the horde as pixel art', { options: { full_at_tokens: 400_000 } }, async ($, on) => {
   const model = stubModel(on)
   model.usage = usageOf(200_000)
   await step($)
@@ -134,4 +134,12 @@ test('at the configured limit the label turns red', { options: { full_at_tokens:
   expect(zombiesIn(await hordeText(ui))).toBe(12)
   const label = await ui.find({ type: 'Text', text: /100%/ })
   expect(label.props.color).toBe('red')
+})
+
+test('a 1M model counts against its 1M window', async ($, on) => {
+  const model = stubModel(on)
+  model.usage = usageOf(117_000)
+  await step($, { model: 'claude-opus-5-5[1m]' })
+  const ui = await $.ui.mount(BAND)
+  expect(await ui.find({ type: 'Text', text: /^11% 117k\/1M$/ })).toBeDefined()
 })

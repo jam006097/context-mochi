@@ -1,6 +1,6 @@
 {
   "name": "context-zombies",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Shows how full your context is as a zombie horde above the prompt. The fuller it gets, the more zombies chase the survivor.",
   "author": {
     "name": "jam006097"
@@ -10,9 +10,9 @@
     "full_at_tokens": {
       "type": "number",
       "title": "Full at (tokens)",
-      "description": "Context size that counts as 100%. Set it near your auto-compact point.",
-      "default": 400000,
-      "min": 10000
+      "description": "Context size that counts as 100%. 0 = use the model's context window, as the status line does.",
+      "default": 0,
+      "min": 0
     },
     "max_zombies": {
       "type": "number",
