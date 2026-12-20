@@ -126,6 +126,11 @@ describe('bodyColor: 体の色', () => {
     const shining = Array.from({ length: 200 }, (_, frame) => bodyColor({ kind: 'gold', frame, index: 2 })).filter((c) => c === KINDS.gold.shine)
     assert.ok(shining.length > 0 && shining.length < 50, String(shining.length))
   })
+  test('ふつうのもちは水色(明るくて、青がいちばん強い)', () => {
+    const c = KINDS.plain.body
+    const [r, g, b] = [c >> 16, (c >> 8) & 255, c & 255]
+    assert.ok(b > g && g > r && r >= 0x60, c.toString(16))
+  })
   test('種類ごとに色が違う', () => {
     const bodies = ['plain', 'silver', 'gold'].map((k) => KINDS[k].body)
     assert.equal(new Set(bodies).size, 3)

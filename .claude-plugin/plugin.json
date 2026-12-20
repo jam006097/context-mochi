@@ -1,6 +1,6 @@
 {
   "name": "context-zombies",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Shows how full your context is as a crowd of little mochi hopping above the prompt. The fuller it gets, the more there are, with a rare silver or gold one now and then.",
   "author": {
     "name": "jam006097"

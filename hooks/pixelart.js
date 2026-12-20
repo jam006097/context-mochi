@@ -10,10 +10,10 @@ export const PALETTE = {
   e: 0x202020,
 }
 
-// Mochi: soft, squishy rice-cake blobs. Most are pink; now and then a rare
+// Mochi: soft, squishy blobs. Most are light blue; now and then a rare
 // silver or gold one turns up and glints.
 export const KINDS = {
-  plain: { body: 0xf2a0bf, shine: 0xf2a0bf, chance: 0 },
+  plain: { body: 0x7fcff0, shine: 0x7fcff0, chance: 0 },
   silver: { body: 0xb8c0c8, shine: 0xffffff, chance: 0.08 },
   gold: { body: 0xe6b422, shine: 0xfff3b0, chance: 0.03 },
 }
