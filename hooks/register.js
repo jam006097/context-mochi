@@ -2,7 +2,7 @@
 // above the prompt.
 import { contextTokens, band } from './context.js'
 import { emojiLine, lineWidth, columns } from './emoji.js'
-import { scene, sceneColumns, toCells, packCells } from './pixelart.js'
+import { scene, sceneColumns, toCells, packCells, DOTS_ACROSS } from './pixelart.js'
 
 const FRAME_MS = 200
 
@@ -15,7 +15,8 @@ export function register(on, options = {}) {
   const fullAt = Number(options.full_at_tokens) || 400_000
   const maxZombies = Number(options.max_zombies) || 12
 
-  // Animate: a shambling step five times a second while there is a horde.
+  // Animate five times a second while there is a horde (each zombie only
+  // takes a step every third frame).
   on('session.start', async ($, e, next) => {
     seed = ((await $.clock.now()) % 2147483647) | 0
     $.clock.every(FRAME_MS, () => {
@@ -58,7 +59,7 @@ export function register(on, options = {}) {
     // The terminal gets pixel art; other apps have no Raster, so emoji.
     let horde
     if (e.surface === 'terminal') {
-      const cells = toCells(scene({ count, frame, seed, columns: sceneColumns(space) }))
+      const cells = toCells(scene({ count, frame, seed, columns: sceneColumns(space) * DOTS_ACROSS }))
       horde = Raster({ key: 'horde', columns: cells[0].length, rows: cells.length, cells: packCells(cells) })
     } else {
       const line = emojiLine({ count, frame, seed, width: lineWidth(space) })

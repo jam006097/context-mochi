@@ -2,21 +2,52 @@
 import { describe, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { zombieAt } from '../../hooks/wander.js'
-import { DEFAULT_COLOR, PALETTE, SPRITES, mirror, toCells, packCells, scene, sceneColumns } from '../../hooks/pixelart.js'
+import { DEFAULT_COLOR, PALETTE, SPRITES, mirror, toCells, packCells, scene, sceneColumns, DOTS_ACROSS } from '../../hooks/pixelart.js'
 
 const RED = 0xff0000
 const BLUE = 0x0000ff
 
-describe('toCells: 縦2ドットを1文字(半角ブロック)にまとめる', () => {
-  test('上下とも色あり→▀(上の色を文字色、下の色を背景色)', () => {
-    assert.deepEqual(toCells([[RED], [BLUE]]), [[['▀', RED, BLUE]]])
+describe('toCells: 横2×縦4ドットを1文字(点字)にまとめる', () => {
+  // 点字の点の番号: 左列が上から 0x01 0x02 0x04 0x40、右列が 0x08 0x10 0x20 0x80
+  const dots = (cell) => cell[0].codePointAt(0) - 0x2800
+  test('2×4ドットが1マスになる(幅は半分、高さは4分の1)', () => {
+    const pixels = Array.from({ length: 8 }, () => Array(6).fill(null))
+    const cells = toCells(pixels)
+    assert.equal(cells.length, 2)
+    assert.ok(cells.every((row) => row.length === 3))
   })
-  test('上だけ→▀、下だけ→▄、どちらもなし→空白', () => {
-    assert.deepEqual(toCells([[RED, null, null], [null, BLUE, null]]), [[
-      ['▀', RED, DEFAULT_COLOR],
-      ['▄', BLUE, DEFAULT_COLOR],
-      [' ', DEFAULT_COLOR, DEFAULT_COLOR],
-    ]])
+  test('色のあるドットが点になる(左上と右下)', () => {
+    const cells = toCells([[RED, null], [null, null], [null, null], [null, RED]])
+    assert.equal(dots(cells[0][0]), 0x01 | 0x80)
+    assert.deepEqual(cells[0][0].slice(1), [RED, DEFAULT_COLOR])
+  })
+  test('8つの点すべての位置', () => {
+    const one = (x, y) => {
+      const p = Array.from({ length: 4 }, () => [null, null])
+      p[y][x] = RED
+      return dots(toCells(p)[0][0])
+    }
+    assert.deepEqual([0, 1, 2, 3].map((y) => one(0, y)), [0x01, 0x02, 0x04, 0x40])
+    assert.deepEqual([0, 1, 2, 3].map((y) => one(1, y)), [0x08, 0x10, 0x20, 0x80])
+  })
+  test('1マスに1色しか使えないので、いちばん多い色で塗る', () => {
+    const cells = toCells([[RED, BLUE], [RED, BLUE], [RED, null], [null, null]])
+    assert.equal(cells[0][0][1], RED)
+    assert.equal(dots(cells[0][0]), 0x01 | 0x02 | 0x04 | 0x08 | 0x10)
+  })
+  test('赤い目は点を打たずに穴にする(頭ごと赤くならないように)', () => {
+    const g = PALETTE.g
+    const cells = toCells([[g, g], [g, PALETTE.r], [g, g], [null, null]])
+    assert.equal(cells[0][0][1], g)
+    assert.equal(dots(cells[0][0]) & 0x10, 0)
+  })
+  test('何もないマスは空白', () => {
+    assert.deepEqual(toCells([[null, null]]), [[[' ', DEFAULT_COLOR, DEFAULT_COLOR]]])
+  })
+  test('はみ出した端(幅が奇数、高さが4の倍数でない)も描ける', () => {
+    const cells = toCells([[RED, null, BLUE]])
+    assert.equal(cells[0].length, 2)
+    assert.equal(cells[0][1][1], BLUE)
   })
 })
 
@@ -24,12 +55,12 @@ describe('packCells: Rasterが受け取る形(1マス3つのuint32をbase64)に�
   // 期待値はNode標準のBufferで読み戻して確かめる（自前のbase64に頼らない）
   const decode = (b64) => [...new Uint32Array(new Uint8Array(Buffer.from(b64, 'base64')).buffer)]
   test('文字コード・文字色・背景色の順に並ぶ', () => {
-    const packed = packCells([[['▀', 0x112233, DEFAULT_COLOR], [' ', DEFAULT_COLOR, DEFAULT_COLOR]]])
-    assert.deepEqual(decode(packed), [0x2580, 0x112233, DEFAULT_COLOR, 0x20, DEFAULT_COLOR, DEFAULT_COLOR])
+    const packed = packCells([[['⣿', 0x112233, DEFAULT_COLOR], [' ', DEFAULT_COLOR, DEFAULT_COLOR]]])
+    assert.deepEqual(decode(packed), [0x28ff, 0x112233, DEFAULT_COLOR, 0x20, DEFAULT_COLOR, DEFAULT_COLOR])
   })
   test('どんな長さでも標準のbase64と同じ文字列になる', () => {
     for (let n = 1; n <= 4; n++) {
-      const cells = [Array.from({ length: n }, (_, i) => ['▀', i * 0x10101, DEFAULT_COLOR])]
+      const cells = [Array.from({ length: n }, (_, i) => ['⣿', i * 0x10101, DEFAULT_COLOR])]
       const numbers = cells.flat().flatMap(([ch, fg, bg]) => [ch.codePointAt(0), fg, bg])
       assert.equal(packCells(cells), Buffer.from(Uint32Array.from(numbers).buffer).toString('base64'))
     }
@@ -48,7 +79,7 @@ describe('SPRITES: ゾンビの絵のデータ', () => {
     for (const pose of SPRITES.zombie) {
       assert.equal(pose.length, 8)
       assert.ok(pose.every((row) => row.length === size[1]))
-      assert.ok(pose.every((row) => /^[.gbrp]+$/.test(row)))
+      assert.ok(pose.every((row) => /^[.gbr]+$/.test(row)))
     }
   })
 })
@@ -107,5 +138,19 @@ describe('scene: ゾンビがうろつく帯のドット', () => {
 describe('sceneColumns: 帯の幅', () => {
   test('空いている幅いっぱいに使うが、72マスを超えず12マスを下回らない', () => {
     assert.deepEqual([200, 40, 3].map(sceneColumns), [72, 40, 12])
+  })
+})
+
+describe('大きさ: プロンプトの邪魔にならない小ささ', () => {
+  test('ゾンビ1体は2行×3マスに収まる', () => {
+    const cells = toCells(SPRITES.zombie[0])
+    assert.equal(cells.length, 2)
+    assert.equal(cells[0].length, 3)
+  })
+  test('帯の高さは2行', () => {
+    assert.equal(toCells(draw({ count: 3, columns: 40 })).length, 2)
+  })
+  test('ドットの帯は1マスに横2ドット入る', () => {
+    assert.equal(DOTS_ACROSS, 2)
   })
 })

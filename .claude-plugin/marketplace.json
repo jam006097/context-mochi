@@ -8,7 +8,7 @@
     {
       "name": "context-zombies",
       "source": "./",
-      "description": "Pixel-art zombies wander above the prompt and multiply as the context fills up"
+      "description": "Tiny zombies wander above the prompt and multiply as the context fills up"
     }
   ]
 }

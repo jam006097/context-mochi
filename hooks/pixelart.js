@@ -7,19 +7,24 @@ export const DEFAULT_COLOR = 0x01000000
 export const PALETTE = {
   g: 0x7bc043, // zombie skin
   r: 0xff3030, // zombie eye
-  b: 0x4a6fa5, // torn shirt
-  p: 0x6b4a2b, // trousers
+  b: 0x4a6fa5, // ragged clothes
 }
 
-// 8 pixels tall = 4 terminal rows with half blocks. Drawn facing right.
+// 8 dots tall = 2 terminal rows with braille. Drawn facing right.
+// A braille cell has one color, so the top row is all skin (head and
+// reaching arms) and the bottom row all ragged clothes.
 // A standing slump with arms out, then two clumsy, dragging steps.
 export const SPRITES = {
   zombie: [
-    ['.gggg.', '.ggrg.', '.gggg.', 'bbbggg', '.bbb..', '.ppp..', '.p.p..', '.p.p..'],
-    ['..gggg', '..ggrg', '.gggg.', 'bbbggg', '.bbb..', '.ppp..', 'pp..p.', 'p...p.'],
-    ['.gggg.', '.ggrg.', '..gggg', '.bbbgg', 'bbbb..', '.ppp..', '..pp..', '.pp...'],
+    ['..ggg.', '..ggr.', '..ggg.', '..gggg', '.bbbb.', '.bbb..', '.b.b..', '.b.b..'],
+    ['...ggg', '...ggr', '..ggg.', '..gggg', '.bbbb.', '.bbb..', 'bb..b.', 'b...b.'],
+    ['..ggg.', '..ggr.', '..ggg.', '..gggg', '.bbbb.', '..bbb.', '..bb..', '.bb...'],
   ],
 }
+
+// One terminal cell holds 2 dots across and 4 down (a braille character).
+export const DOTS_ACROSS = 2
+const DOTS_DOWN = 4
 
 const HEIGHT = 8
 const SIZE = 6
@@ -57,21 +62,46 @@ export function scene({ count, frame, seed, columns }) {
   return grid
 }
 
-// Two pixel rows share one cell: ▀ painted with the top color on the
-// bottom color.
+// Braille dot bits, indexed [y][x] inside one cell.
+const DOT_BITS = [
+  [0x01, 0x08],
+  [0x02, 0x10],
+  [0x04, 0x20],
+  [0x40, 0x80],
+]
+
+// A braille cell has only one color, so a red eye would paint the whole
+// head red. The eye is left unlit instead: a dark socket reads as an eye.
+const HOLES = new Set([PALETTE.r])
+
+// Each 2×4 block of pixels becomes one braille character, painted in the
+// color most of its dots have (the first one seen wins a tie).
 export function toCells(pixels) {
+  const width = Math.max(0, ...pixels.map((row) => row.length))
   const rows = []
-  for (let y = 0; y < pixels.length; y += 2) {
-    const top = pixels[y]
-    const bottom = pixels[y + 1] ?? []
-    rows.push(
-      top.map((t, x) => {
-        const b = bottom[x] ?? null
-        if (t !== null) return ['▀', t, b ?? DEFAULT_COLOR]
-        if (b !== null) return ['▄', b, DEFAULT_COLOR]
-        return [' ', DEFAULT_COLOR, DEFAULT_COLOR]
-      }),
-    )
+  for (let y0 = 0; y0 < pixels.length; y0 += DOTS_DOWN) {
+    const row = []
+    for (let x0 = 0; x0 < width; x0 += DOTS_ACROSS) {
+      let bits = 0
+      const counts = new Map()
+      for (let dy = 0; dy < DOTS_DOWN; dy++) {
+        for (let dx = 0; dx < DOTS_ACROSS; dx++) {
+          const c = pixels[y0 + dy]?.[x0 + dx] ?? null
+          if (c === null || HOLES.has(c)) continue
+          bits |= DOT_BITS[dy][dx]
+          counts.set(c, (counts.get(c) ?? 0) + 1)
+        }
+      }
+      if (bits === 0) {
+        row.push([' ', DEFAULT_COLOR, DEFAULT_COLOR])
+        continue
+      }
+      let color = null
+      let most = 0
+      for (const [c, n] of counts) if (n > most) [color, most] = [c, n]
+      row.push([String.fromCodePoint(0x2800 + bits), color, DEFAULT_COLOR])
+    }
+    rows.push(row)
   }
   return rows
 }

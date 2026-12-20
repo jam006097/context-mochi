@@ -108,7 +108,7 @@ test('the terminal draws the horde as pixel art', async ($, on) => {
   const ui = await $.ui.mount(TERMINAL)
   const raster = await ui.find({ type: 'Raster' })
   expect(raster).toBeDefined()
-  expect(raster.props.rows).toBe(4)
+  expect(raster.props.rows).toBe(2)
   expect(await ui.find({ type: 'Text', text: /50% 200k\/400k/ })).toBeDefined()
 })
 

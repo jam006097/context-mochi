@@ -44,10 +44,13 @@ describe('zombieX: ゾンビのいる位置', () => {
     }
   })
 
-  test('1回に1マスずつ、2フレーム続けては動かない(ゆっくり歩く)', () => {
+  test('1回に1マスずつ、3フレームに1回までしか動かない(ゆっくり歩く)', () => {
     const d = moves(path(1, 0, 600))
     assert.ok(d.every((s) => Math.abs(s) <= 1))
-    for (let k = 1; k < d.length; k++) assert.ok(!(d[k] !== 0 && d[k - 1] !== 0), `frame ${k}`)
+    for (let k = 2; k < d.length; k++) {
+      const steps = [d[k], d[k - 1], d[k - 2]].filter((s) => s !== 0).length
+      assert.ok(steps <= 1, `frame ${k}`)
+    }
   })
 
   test('たいていは3〜4歩進んでから向きを変える', () => {
@@ -61,7 +64,7 @@ describe('zombieX: ゾンビのいる位置', () => {
   })
 
   test('ときどき立ち止まらずに8歩以上歩き続ける', () => {
-    // 1歩ごとに1フレーム休む足取りのまま、同じ向きに続いた歩数
+    // 1歩ごとに2フレーム休む足取りのまま、同じ向きに続いた歩数
     const nonStop = (xs) => {
       let best = 0
       let run = 0
@@ -70,7 +73,7 @@ describe('zombieX: ゾンビのいる位置', () => {
       for (let k = 1; k < xs.length; k++) {
         const d = Math.sign(xs[k] - xs[k - 1])
         if (d === 0) continue
-        run = d === dir && k - lastMove === 2 ? run + 1 : 1
+        run = d === dir && k - lastMove === 3 ? run + 1 : 1
         dir = d
         lastMove = k
         best = Math.max(best, run)
@@ -81,7 +84,7 @@ describe('zombieX: ゾンビのいる位置', () => {
     assert.ok(runs.some((r) => r >= 8), JSON.stringify(runs))
   })
 
-  test('ときどき3フレーム以上立ち止まる', () => {
+  test('ときどき長く(12フレーム=2.4秒以上)立ち止まる', () => {
     const xs = path(1, 0, 600)
     let still = 0
     let longest = 0
@@ -89,7 +92,7 @@ describe('zombieX: ゾンビのいる位置', () => {
       still = xs[k] === xs[k - 1] ? still + 1 : 0
       longest = Math.max(longest, still)
     }
-    assert.ok(longest >= 3)
+    assert.ok(longest >= 12, `longest=${longest}`)
   })
 
   test('ゾンビごとに歩き方が違う', () => {

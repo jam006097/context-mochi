@@ -19,6 +19,9 @@ function nextRandom(state) {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296
 }
 
+// Frames per step. Each step is one dot (half a terminal column).
+const STEP_EVERY = 3
+
 const legLength = (s) => (nextRandom(s) < 0.18 ? 8 + Math.floor(nextRandom(s) * 9) : 3 + Math.floor(nextRandom(s) * 2))
 
 function start({ seed, index, width, size }) {
@@ -29,7 +32,7 @@ function start({ seed, index, width, size }) {
   s.dir = nextRandom(s) < 0.5 ? -1 : 1
   s.left = legLength(s)
   s.pause = 0
-  s.phase = nextRandom(s) < 0.5 ? 0 : 1
+  s.phase = Math.floor(nextRandom(s) * STEP_EVERY)
   s.moved = false
   return s
 }
@@ -45,9 +48,9 @@ function advance(s) {
     }
     return
   }
-  // A step every other frame: zombies are slow.
-  s.phase ^= 1
-  if (s.phase === 0) return
+  // A step every third frame: zombies are slow.
+  s.phase = (s.phase + 1) % STEP_EVERY
+  if (s.phase !== 0) return
   if (nextRandom(s) < 0.1) return // stumbles, no progress
   const x = s.x + s.dir
   if (x < 0 || x > s.room) {
@@ -60,8 +63,8 @@ function advance(s) {
   s.left -= 1
   if (s.left === 0) {
     // Turn around after a short or a longer pause (it keeps facing the
-    // way it walked until it turns).
-    s.pause = nextRandom(s) < 0.3 ? 1 : 2 + Math.floor(nextRandom(s) * 5)
+    // way it walked until it turns). Pauses are counted in steps.
+    s.pause = (nextRandom(s) < 0.3 ? 1 : 2 + Math.floor(nextRandom(s) * 5)) * STEP_EVERY
   }
 }
 
