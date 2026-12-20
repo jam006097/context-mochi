@@ -2,7 +2,7 @@
 import { expect, mock, test } from 'claude-code/testing'
 
 const BAND = {
-  plugin: 'context-zombies',
+  plugin: 'context-mochi',
   component: 'AbovePrompt',
   requestId: 'above-prompt',
   viewport: { columns: 100, rows: 30 },

@@ -1,4 +1,4 @@
-# context-zombies 🍡
+# context-mochi 🍡
 
 Claude Code のコンテキスト量を、プロンプトの上でぴょこぴょこ跳ねる「もち」で見せる mod です。
 会話が長くなってコンテキストが埋まるほど、もちがわらわら増えていきます。
@@ -22,30 +22,40 @@ Claude Code v2.1.287 以降が必要です。claude.ai のチャットやスマ�
 Claude Code の中でこれを打ちます。
 
 ```
-/plugin install context-zombies --marketplace jam006097/context-zombies
+/plugin install context-mochi --marketplace jam006097/context-mochi
 ```
 
 古い Claude Code では2回に分けます。
 
 ```
-/plugin marketplace add jam006097/context-zombies
-/plugin install context-zombies@context-zombies
+/plugin marketplace add jam006097/context-mochi
+/plugin install context-mochi@context-mochi
 ```
 
 入れたら `/reload-plugins` か、Claude Code を起動し直します。何か話しかけると、最初の返事のあとからもちが出ます。
 
-設定を変えるときは `/plugin configure context-zombies@context-zombies`、消すときはこれです。
+設定を変えるときは `/plugin configure context-mochi@context-mochi`、消すときはこれです。
+
+```
+/plugin uninstall context-mochi@context-mochi
+/plugin marketplace remove context-mochi
+```
+
+## 前の名前（context-zombies）から移るとき
+
+前の名前で入れていた人は、古いほうを消してから入れ直します。
 
 ```
 /plugin uninstall context-zombies@context-zombies
 /plugin marketplace remove context-zombies
+/plugin install context-mochi --marketplace jam006097/context-mochi
 ```
 
 ## 手元のコードで試す
 
 ```bash
-git clone https://github.com/jam006097/context-zombies.git
-claude --plugin-dir ./context-zombies
+git clone https://github.com/jam006097/context-mochi.git
+claude --plugin-dir ./context-mochi
 ```
 
 Claude Code なしで動きだけ見たいときは、truecolor 対応のターミナルでこれを動かします。
@@ -60,7 +70,7 @@ node scripts/preview.mjs 0.6    # 60% のまま
 | 項目 | 既定値 | 意味 |
 | :- | :- | :- |
 | `full_at_tokens` | 0 | 100% とみなすトークン数。0 ならモデルのコンテキストの大きさ（200k や 1M）に合わせ、ステータスラインと同じ%になります |
-| `max_zombies` | 12 | 100% のときのもちの数 |
+| `max_mochi` | 12 | 100% のときのもちの数 |
 
 ## テスト
 

@@ -33,12 +33,12 @@ function colorFor(ratio) {
 }
 
 // Everything the band shows except the drawing. null = no band.
-export function band({ tokens, fullAt, maxZombies }) {
+export function band({ tokens, fullAt, maxMochi }) {
   if (tokens <= 0) return null
   const ratio = usageRatio(tokens, fullAt)
   return {
     ratio,
-    count: creatureCount(ratio, maxZombies),
+    count: creatureCount(ratio, maxMochi),
     color: colorFor(ratio),
     bold: ratio >= 0.8,
     // Rounded down, as Claude Code's status line shows it.

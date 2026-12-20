@@ -1,4 +1,4 @@
-// context-zombies: the fuller the context, the more mochi hop about
+// context-mochi: the fuller the context, the more mochi hop about
 // above the prompt.
 import { contextTokens, band, contextWindow, windowFromUsage } from './context.js'
 import { emojiLine, lineWidth, columns } from './emoji.js'
@@ -15,7 +15,7 @@ let reported = null
 let seed = 1
 
 export function register(on, options = {}) {
-  const maxZombies = Number(options.max_zombies) || 12
+  const maxMochi = Number(options.max_mochi) || 12
 
   // Animate five times a second while there is a horde (each one only
   // hops every third frame).
@@ -67,7 +67,7 @@ export function register(on, options = {}) {
 
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
     const fullAt = contextWindow({ configured: options.full_at_tokens, reported, model })
-    const shown = band({ tokens, fullAt, maxZombies })
+    const shown = band({ tokens, fullAt, maxMochi })
     if (shown === null) return next(e)
     const { Box, Text, Raster } = $.ui.resolve(e)
     const { count, color, bold, label } = shown

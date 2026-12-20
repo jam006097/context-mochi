@@ -50,7 +50,7 @@ describe('formatTokens: トークン数を短く表す', () => {
 })
 
 describe('band: プロンプトの上に出す帯の中身', () => {
-  const at = (tokens) => band({ tokens, fullAt: 400_000, maxZombies: 12 })
+  const at = (tokens) => band({ tokens, fullAt: 400_000, maxMochi: 12 })
 
   test('まだコンテキストが無ければ帯は出さない', () => {
     assert.equal(at(0), null)
@@ -66,7 +66,7 @@ describe('band: プロンプトの上に出す帯の中身', () => {
     assert.equal(at(600_000).label, '100% 600k/400k')
   })
   test('%は切り捨て(ステータスラインと同じ数字になるように)', () => {
-    const shown = band({ tokens: 117_000, fullAt: 1_000_000, maxZombies: 12 })
+    const shown = band({ tokens: 117_000, fullAt: 1_000_000, maxMochi: 12 })
     assert.equal(shown.label, '11% 117k/1M')
   })
 })
